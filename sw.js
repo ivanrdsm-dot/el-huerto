@@ -1,5 +1,5 @@
 // Service Worker — El Huerto v13.1
-const CACHE_NAME = 'el-huerto-v15.96'; // Cierre sin ventanas (el candado bloqueaba cierres) y aviso de días sin corte
+const CACHE_NAME = 'el-huerto-v15.97'; // Plan de compra con vida útil: sábado + reposición entre semana
 const ASSETS = [
   '/',
   '/index.html',

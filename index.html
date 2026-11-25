@@ -17532,6 +17532,40 @@ function consumoTeoricoSemanal(semanas=SURTIDO_SEMANAS){
 }
 // Cantidad de compra redondeada como se compra: kilos y litros de medio
 // en medio, piezas enteras.
+// ══ PLAN DE COMPRA CON VIDA ÚTIL (v15.97 · 24-nov) ══════════════
+// Salió del modelo de programación lineal del proyecto de Investigación
+// de Operaciones (nov-2026): comprar TODO el sábado tira el 7.6% de lo
+// que se gasta en perecederos (pan, fresa, lechuga, pollo caducan antes
+// del viernes). El óptimo compra el sábado solo lo que se usa antes de
+// que caduque y repone el resto a mitad de semana: −7.4% del costo.
+// Aquí va la misma regla: cada insumo tiene una vida útil (días que se
+// puede usar desde que llega el lunes); la orden se parte en "sábado" y
+// "reponer el <día>", repartiendo la semana según cómo se vende cada día.
+const VIDA_UTIL_NOMBRE=[['fresa',3],['frambuesa',3],['zarzamora',3],['pan para panini',3],['lechuga',4],['espinaca',4],
+  ['aguacate',4],['plátano',4],['platano',4],['tiras de pollo',4],['pollo',4],['pechuga de pavo',5],['pavo',5],
+  ['mozzarella',7],['jamón serrano',10],['jamon serrano',10],['leche',10]];
+function vidaUtil(inv){
+  if(!inv) return null;
+  if(inv.vidaUtil!=null&&inv.vidaUtil!=='') { const v=Number(inv.vidaUtil); return v>0?v:null; }
+  const n=normInvNombre(inv.nombre||'');
+  for(const [k,v] of VIDA_UTIL_NOMBRE) if(n.includes(normInvNombre(k))) return v;
+  return null;   // no caduca dentro de la semana
+}
+const DIA_REPO=['lunes','martes','miércoles','jueves','viernes'];
+// Qué parte de la venta de la semana cae cada día (lun→vie), de los
+// tickets de las últimas 4 semanas. Sin datos: partes iguales.
+let _perfilMemo=null;
+function perfilSemana(){
+  const llave=today()+'|'+D.ventas.length;
+  if(_perfilMemo&&_perfilMemo.llave===llave) return _perfilMemo.p;
+  const ini=new Date(today()+'T12:00:00'); ini.setDate(ini.getDate()-28); const desde=localDate(ini);
+  const n=[0,0,0,0,0];
+  for(const v of D.ventas){ if(v.anulada||!v.fecha||v.fecha<desde||v.fecha>=today()) continue;
+    const d=new Date(v.fecha+'T12:00:00').getDay(); if(d>=1&&d<=5) n[d-1]++; }
+  const t=n.reduce((a,b)=>a+b,0);
+  const p=t>=50?n.map(x=>x/t):[0.2,0.2,0.2,0.2,0.2];
+  _perfilMemo={llave,p}; return p;
+}
 function enUnidadDeCompra(inv,q){
   const u=normUnit(inv.unit);
   if(u==='g') return {q:Math.ceil(q/500)*0.5,u:'kg',factor:1000};
@@ -17632,7 +17666,8 @@ function _surtidoSugerido(){
   const compra=compradoPorSemana(localDate(dC),today(),SURTIDO_SEMANAS);
   const ids=new Set([...invConteo().map(i=>String(i.id)),...Object.keys(porSemana).map(String)]);
   const idx=indiceCompras();
-  const filas=[], revisar=[], quitados=[], dudosos=[];
+  const filas=[], revisar=[], quitados=[], dudosos=[], reponerHoy=[];
+  const P=perfilSemana(), diaHoy=new Date(today()+'T12:00:00').getDay()-1;
   for(const id of ids){
     const inv=D.inventario.find(i=>String(i.id)===id); if(!inv) continue;
     if(inv.catOf==='equipo'||inv.noContar) continue;
@@ -17652,11 +17687,24 @@ function _surtidoSugerido(){
     // seguridad según lo que varía el consumo (pestaña Control); si no,
     // el 10% de colchón de siempre.
     const pol=controlInv().porId[id];
-    const falta=(pol&&pol.base==='conteos'?pol.max:sem*SURTIDO_COLCHON)-hay;
+    const meta=(pol&&pol.base==='conteos'?pol.max:sem*SURTIDO_COLCHON);
+    const vida=vidaUtil(inv);
+    // El día de reponer: lo que falta para lo que queda de la semana
+    if(vida&&vida<5&&diaHoy===vida){
+      const need=sem*P.slice(diaHoy).reduce((a,b)=>a+b,0)*SURTIDO_COLCHON-hay;
+      if(need>0){ const cr=enUnidadDeCompra(inv,need); if(cr.q>0) reponerHoy.push({inv,q:cr.q,u:cr.u,prov:proveedorDe(inv,idx)}); }
+    }
+    const falta=meta-hay;
     if(falta<=0) continue;
-    const c=enUnidadDeCompra(inv,falta);
-    if(!(c.q>0)) continue;
-    const fila={inv,sem:r2(sem),base,real,receta,comp,hay:r2(hay),comprar:c.q,u:c.u,factor:c.factor,
+    let c=enUnidadDeCompra(inv,falta), reponer=null;
+    if(vida&&vida<5){
+      // Sábado: lo que se usa de lunes al día en que caduca; el resto se repone
+      const sabQ=Math.max(0,meta*P.slice(0,vida).reduce((a,b)=>a+b,0)-hay);
+      const a=enUnidadDeCompra(inv,sabQ), b=enUnidadDeCompra(inv,Math.max(0,falta-sabQ));
+      if(b.q>0){ c=a; reponer={q:b.q,u:b.u,factor:b.factor,dia:DIA_REPO[vida],costo:inv.precio>0?r2(b.q*b.factor*inv.precio):null}; }
+    }
+    if(!(c.q>0)&&!reponer) continue;
+    const fila={inv,sem:r2(sem),base,real,receta,comp,hay:r2(hay),comprar:c.q,u:c.u,factor:c.factor,vida,reponer,
       prov:proveedorDe(inv,idx),costo:inv.precio>0?r2(c.q*c.factor*inv.precio):null};
     // Ningún insumo de la semana cuesta más de $5,000: es un conteo con
     // la unidad equivocada. Se aparta para revisar, no se compra.
@@ -17666,17 +17714,37 @@ function _surtidoSugerido(){
   const orden=Object.fromEntries((CAT_OFICIALES||[]).map((c,i)=>[c.key,i]));
   filas.sort((a,b)=>a.prov.localeCompare(b.prov)||(orden[a.inv.catOf]??99)-(orden[b.inv.catOf]??99)||a.inv.nombre.localeCompare(b.inv.nombre));
   revisar.sort((a,b)=>b.impacto-a.impacto);
-  return {filas,revisar:revisar.slice(0,10),quitados,dudosos,desde,hasta,total:r2(filas.reduce((a,x)=>a+(x.costo||0),0))};
+  const repos=filas.filter(f=>f.reponer);
+  return {filas,revisar:revisar.slice(0,10),quitados,dudosos,desde,hasta,reponerHoy,
+    total:r2(filas.reduce((a,x)=>a+(x.costo||0),0)),totalRepo:r2(repos.reduce((a,x)=>a+(x.reponer.costo||0),0))};
 }
 const fmtCant=(q,u)=>`${Number.isInteger(q)?q:q.toFixed(1)} ${u}`;
 // En la unidad de compra (kg, L) para leer sin calculadora
 const enCompra=(f,q)=>q==null?'—':fmtCant(r2(q/(f.factor||1)),f.factor>1?f.u:(f.inv.unidadOf||f.inv.unit));
-const porProveedor=S=>{const m={}; S.filas.forEach(f=>(m[f.prov]??=[]).push(f)); return Object.entries(m);};
+const porProveedor=S=>{const m={}; S.filas.filter(f=>f.comprar>0).forEach(f=>(m[f.prov]??=[]).push(f)); return Object.entries(m);};
+// Reposición entre semana, agrupada por día
+const porDiaRepo=S=>{const m={}; S.filas.filter(f=>f.reponer).forEach(f=>(m[f.reponer.dia]??=[]).push(f));
+  return DIA_REPO.filter(d=>m[d]).map(d=>[d,m[d]]);};
+window.surtidoVida=async id=>{
+  const inv=D.inventario.find(i=>String(i.id)===String(id)); if(!inv) return;
+  const act=vidaUtil(inv);
+  const r=prompt(`${inv.nombre}\n¿Cuántos días se puede usar desde que llega el lunes?\n(1 a 4: se parte en sábado + reposición · vacío o 0: dura toda la semana)`,act??'');
+  if(r==null) return;
+  const v=parseInt(String(r).trim(),10);
+  const upd={...inv,vidaUtil:v>0?v:0};
+  await fsSet('inventario',upd);
+  const ix=D.inventario.findIndex(i=>i.id===inv.id); if(ix>=0) D.inventario[ix]=upd;
+  _surtidoMemo=null;
+  logAudit('vida_util',{insumo:inv.nombre,dias:upd.vidaUtil||'toda la semana'});
+  toast(`${inv.nombre}: ${upd.vidaUtil?`dura ${upd.vidaUtil} días`:'dura toda la semana'}`,2500);
+  renderInv();
+};
 window.surtidoCopiar=async()=>{
   const S=surtidoSugerido();
   const txt=`🌿 *Orden de compra El Huerto* — semana del ${getMonday(hoyOperativo())}\n`+
     porProveedor(S).map(([prov,arr])=>`\n*${prov}*\n`+arr.map(f=>`☐ ${f.inv.nombre}: ${fmtCant(f.comprar,f.u)}`).join('\n')).join('\n')+
-    `\n\n≈ ${fmt(S.total)} (a los últimos precios)`;
+    (porDiaRepo(S).length?`\n\n*Reponer entre semana* (lo que caduca antes del viernes)\n`+porDiaRepo(S).map(([d,arr])=>`_${d}_: `+arr.map(f=>`${f.inv.nombre} ${fmtCant(f.reponer.q,f.reponer.u)}`).join(' · ')).join('\n'):'')+
+    `\n\n≈ ${fmt(S.total)} el sábado${S.totalRepo?` + ${fmt(S.totalRepo)} entre semana`:''} (a los últimos precios)`;
   try{await navigator.clipboard.writeText(txt);toast('📋 Orden copiada — pégala en WhatsApp',3000);}
   catch(e){prompt('Copia la lista:',txt);}
 };
@@ -17719,9 +17787,21 @@ window.ordenCompraPDF=()=>{
       margin:{left:14,right:14}});
     y=doc.lastAutoTable.finalY+7;
   }
+  if(porDiaRepo(S).length){
+    if(y>235){doc.addPage();y=18;}
+    doc.setFont('helvetica','bold');doc.setFontSize(10.5);doc.setTextColor(26,46,24);
+    doc.text(`REPONER ENTRE SEMANA (caduca antes del viernes)  ·  ≈ ${fmt(S.totalRepo)}`,14,y);y+=2;
+    doc.autoTable({startY:y,head:[['✓','Día','Artículo','REPONER','Dura','≈ $']],
+      body:porDiaRepo(S).flatMap(([d,arr])=>arr.map(f=>['',d,f.inv.nombre,fmtCant(f.reponer.q,f.reponer.u),`${f.vida} días`,f.reponer.costo!=null?fmt(f.reponer.costo):'—'])),
+      theme:'grid',headStyles:{fillColor:[26,46,24],textColor:[126,200,80],fontStyle:'bold',fontSize:7.5,halign:'center'},
+      bodyStyles:{fontSize:8.5,textColor:[40,40,40]},
+      columnStyles:{0:{cellWidth:7},1:{cellWidth:26},2:{cellWidth:62},3:{cellWidth:26,halign:'right',fontStyle:'bold'},4:{cellWidth:20,halign:'right'},5:{cellWidth:24,halign:'right'}},
+      margin:{left:14,right:14}});
+    y=doc.lastAutoTable.finalY+7;
+  }
   if(y>262){doc.addPage();y=20;}
   doc.setFont('helvetica','bold');doc.setFontSize(10);doc.setTextColor(26,46,24);
-  doc.text(`TOTAL ESTIMADO: ${fmt(S.total)}          TOTAL PAGADO: $__________`,14,y+4);
+  doc.text(`TOTAL SÁBADO: ${fmt(S.total)}${S.totalRepo?`   ·   ENTRE SEMANA: ${fmt(S.totalRepo)}`:''}          PAGADO: $__________`,14,y+4);
   doc.setFont('helvetica','normal');doc.setFontSize(7);doc.setTextColor(150);
   doc.text('Al volver: registra cada ticket en Compras (o mándaselo a Claude) para que el inventario y los costos se actualicen.',W/2,doc.internal.pageSize.getHeight()-8,{align:'center'});
   doc.save(`ElHuerto_OrdenCompra_${getMonday(hoyOperativo())}.pdf`);
@@ -17736,7 +17816,7 @@ window.surtidoACompras=()=>{
   const ya=new Set(MC.items.map(x=>String(x.invId)));
   let n=0;
   for(const f of S.filas){
-    if(ya.has(String(f.inv.id))) continue;
+    if(!(f.comprar>0)||ya.has(String(f.inv.id))) continue;
     const precio=f.inv.precio>0?r2(f.inv.precio*f.factor):'';
     const imp=precio===''?'':(f.comprar*precio).toFixed(2);
     MC.items.push({invId:f.inv.id,nombre:f.inv.nombre,unit:f.u,qty:String(f.comprar),precio:precio===''?'':String(precio),importe:imp});
@@ -17843,13 +17923,16 @@ function renderSurtidoCard(){
   const S=surtidoSugerido();
   if(!S.filas.length&&!S.revisar.length) return '';
   const etq={conteo:'conteo',receta:'receta',tickets:'tickets'};
-  const filas=porProveedor(S).map(([prov,arr])=>`<tr><td colspan="8" style="background:var(--surface2);font-weight:700;font-size:12px;">${esc(prov)} <span style="font-weight:400;color:var(--text3);">· ≈ ${fmt(r2(arr.reduce((a,f)=>a+(f.costo||0),0)))}</span></td></tr>`+
-    arr.map(f=>`<tr><td>${esc(f.inv.nombre)}</td>
+  const provs={}; S.filas.forEach(f=>(provs[f.prov]??=[]).push(f));
+  const vidaBtn=f=>(CTRL_PERECE.has(f.inv.catOf)||f.vida)?` <button class="btn bs bxs" style="padding:1px 6px;font-size:10px;" title="Días que dura desde el lunes" onclick="surtidoVida(${JSON.stringify(String(f.inv.id)).replace(/"/g,'&quot;')})">${f.vida?`dura ${f.vida} d`:'dura la semana'}</button>`:'';
+  const filas=Object.entries(provs).map(([prov,arr])=>`<tr><td colspan="9" style="background:var(--surface2);font-weight:700;font-size:12px;">${esc(prov)} <span style="font-weight:400;color:var(--text3);">· ≈ ${fmt(r2(arr.reduce((a,f)=>a+(f.costo||0),0)))} el sábado</span></td></tr>`+
+    arr.map(f=>`<tr><td>${esc(f.inv.nombre)}${vidaBtn(f)}</td>
       <td class="mono" style="text-align:right;">${enCompra(f,f.sem)} <span style="font-size:9.5px;color:var(--text3);">${etq[f.base]||''}</span></td>
       <td class="mono" style="text-align:right;color:var(--text3);">${enCompra(f,f.receta)}</td>
       <td class="mono" style="text-align:right;color:var(--text3);">${enCompra(f,f.comp)}</td>
       <td class="mono" style="text-align:right;">${enCompra(f,f.hay)}</td>
-      <td class="mono fw7" style="text-align:right;">${fmtCant(f.comprar,f.u)}</td>
+      <td class="mono fw7" style="text-align:right;">${f.comprar>0?fmtCant(f.comprar,f.u):'—'}</td>
+      <td class="mono" style="text-align:right;">${f.reponer?`<b>${fmtCant(f.reponer.q,f.reponer.u)}</b><div style="font-size:10px;color:var(--text3);">el ${f.reponer.dia}</div>`:'—'}</td>
       <td class="mono" style="text-align:right;">${f.costo!=null?fmt(f.costo):'—'}</td>
       <td><button class="oi-del" title="No comprar esto" onclick="surtidoQuitar(${JSON.stringify(String(f.inv.id))},true)" style="font-size:13px;">✕</button></td></tr>`).join('')).join('');
   const revisar=S.revisar.length?`<details style="margin-top:10px;"><summary style="font-size:12px;font-weight:650;color:var(--goldd);cursor:pointer;">⚠ Recetas por revisar (${S.revisar.length}) — las que más dinero mueven y no cuadran con lo que de verdad se gasta</summary>
@@ -17865,8 +17948,12 @@ function renderSurtidoCard(){
         <button class="btn bs bsm" onclick="surtidoACompras()"><svg class="ic"><use href="#i-basket"/></svg> Pasar a Compras</button>
         <button class="btn bs bsm" onclick="surtidoCopiar()"><svg class="ic"><use href="#i-list"/></svg> WhatsApp</button>
       </div></div>
-    <p style="font-size:11px;color:var(--text3);margin:4px 0 8px;"><b>Se usa/semana</b> = consumo REAL de los conteos (lo que había + lo que llegó − lo que quedó, ${S.desde} a ${S.hasta}); si un artículo no tiene suficientes conteos, se usa la receta. Se compra lo de la semana + stock de seguridad (según cuánto varía el consumo; ve la pestaña Control) − lo que hay. ≈ <b>${fmt(S.total)}</b> a los últimos precios.</p>
-    ${S.filas.length?`<div style="overflow-x:auto;"><table class="tbl" style="font-size:12px;"><thead><tr><th>Artículo</th><th style="text-align:right;">Se usa / sem</th><th style="text-align:right;">Receta</th><th style="text-align:right;">Compras</th><th style="text-align:right;">Hay</th><th style="text-align:right;">Comprar</th><th style="text-align:right;">≈ $</th><th></th></tr></thead><tbody>${filas}</tbody></table></div>`:'<p style="font-size:12px;color:var(--accent);">Hay de todo para la semana.</p>'}
+    <p style="font-size:11px;color:var(--text3);margin:4px 0 8px;"><b>Se usa/semana</b> = consumo REAL de los conteos (lo que había + lo que llegó − lo que quedó, ${S.desde} a ${S.hasta}); si un artículo no tiene suficientes conteos, se usa la receta. Se compra lo de la semana + stock de seguridad (según cuánto varía el consumo; ve la pestaña Control) − lo que hay. Lo perecedero se parte según cuántos días dura: el sábado solo lo que se usa antes de que caduque y el resto se repone el día que dice (modelo de programación lineal, nov-2026: −7.4% del costo y sin merma). ≈ <b>${fmt(S.total)}</b> el sábado${S.totalRepo?` + <b>${fmt(S.totalRepo)}</b> entre semana`:''}, a los últimos precios.</p>
+    ${S.filas.length?`<div style="overflow-x:auto;"><table class="tbl" style="font-size:12px;"><thead><tr><th>Artículo</th><th style="text-align:right;">Se usa / sem</th><th style="text-align:right;">Receta</th><th style="text-align:right;">Compras</th><th style="text-align:right;">Hay</th><th style="text-align:right;">Sábado</th><th style="text-align:right;">Reponer</th><th style="text-align:right;">≈ $ sáb</th><th></th></tr></thead><tbody>${filas}</tbody></table></div>`:'<p style="font-size:12px;color:var(--accent);">Hay de todo para la semana.</p>'}
+    ${porDiaRepo(S).length?`<div style="margin-top:10px;padding:10px 12px;background:var(--surface2);border-radius:var(--rsm);font-size:12px;">
+      <b>Reponer entre semana</b> <span style="color:var(--text3);">· ≈ ${fmt(S.totalRepo)} · lo que caduca antes del viernes no se compra el sábado</span>
+      ${porDiaRepo(S).map(([d,arr])=>`<div style="margin-top:4px;"><b style="text-transform:capitalize;">${d}:</b> ${arr.map(f=>`${esc(f.inv.nombre)} ${fmtCant(f.reponer.q,f.reponer.u)}`).join(' · ')}</div>`).join('')}
+    </div>`:''}
     ${S.dudosos.length?`<div style="font-size:11px;color:var(--goldd);margin-top:8px;">⚠ Apartados por cifra imposible (revisa cómo se cuentan): ${S.dudosos.map(f=>`${esc(f.inv.nombre)} — ${enCompra(f,f.sem)}/sem`).join(' · ')}</div>`:''}
     ${S.quitados.length?`<div style="font-size:11px;color:var(--text3);margin-top:8px;">Fuera de la orden: ${S.quitados.map(i=>`${esc(i.nombre)} <a href="#" onclick="surtidoQuitar(${JSON.stringify(String(i.id)).replace(/"/g,'&quot;')},false);return false;">regresar</a>`).join(' · ')}</div>`:''}
     ${revisar}
@@ -21704,7 +21791,7 @@ window.hojaComprasPDF=()=>{
   let y=29;
   const orden={agotado:0,bajo:1,medio:2,ok:3};
   // La columna "Comprar" ya no va en blanco: lleva el surtido sugerido.
-  const sug=Object.fromEntries(surtidoSugerido().filas.map(f=>[String(f.inv.id),fmtCant(f.comprar,f.u)]));
+  const sug=Object.fromEntries(surtidoSugerido().filas.filter(f=>f.comprar>0).map(f=>[String(f.inv.id),fmtCant(f.comprar,f.u)+(f.reponer?` (+${fmtCant(f.reponer.q,f.reponer.u)} ${f.reponer.dia.slice(0,3)})`:'')]));
   CAT_OFICIALES.filter(c=>c.key!=='equipo').forEach(cat=>{
     const items=D.inventario.filter(i=>i.catOf===cat.key)
       .map(i=>({i,e:invEstadoStock(i)}))
@@ -22200,6 +22287,11 @@ function atencionDueno(){
     const sinCorte=[...new Set(D.ventas.filter(v=>!v.anulada&&v.fecha>=hace10&&v.fecha<td).map(v=>v.fecha))].filter(f=>!conCorte.has(f)).sort();
     if(sinCorte.length) out.push({sev:0,txt:`No se hizo corte ${sinCorte.length===1?'el':'en'} ${sinCorte.length} día${sinCorte.length===1?'':'s'}: ${sinCorte.slice(-6).map(f=>fmtFecha(f)).join(', ')}`,
       det:'Sin corte no se sabe si cuadró el efectivo. El cierre se hace en la pestaña Cierre al final del día.',ir:'caja'});
+  }catch(e){}
+  try{
+    const rh=surtidoSugerido().reponerHoy||[];
+    if(rh.length) out.push({sev:1,txt:`Hoy toca reponer: ${rh.slice(0,4).map(r=>`${r.inv.nombre} ${fmtCant(r.q,r.u)}`).join(' · ')}${rh.length>4?` y ${rh.length-4} más`:''}`,
+      det:'Lo que caduca rápido no se compró completo el sábado: esto alcanza para lo que queda de la semana.',ir:'inventario'});
   }catch(e){}
   try{
     const hace3=localDate(new Date(Date.now()-3*864e5));
