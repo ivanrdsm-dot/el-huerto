@@ -1721,6 +1721,16 @@ nav{padding-top:env(safe-area-inset-top);}
   <div class="sh"><span class="st"><svg class="ic"><use href="#i-coins"/></svg> Cierre de caja</span></div>
   <div class="card" style="max-width:520px;margin:0 auto;">
     <div id="cierre-estado"></div>
+    <!-- v15.96: el conteo pendiente se avisa AQUÍ, sin sacar a nadie del cierre -->
+    <div id="cierre-conteo" style="display:none;background:var(--surface2);border-radius:var(--rsm);padding:11px 13px;margin-bottom:12px;">
+      <div onclick="irAConteo()" style="cursor:pointer;display:flex;gap:10px;align-items:center;">
+        <svg class="ic" style="width:20px;height:20px;color:var(--gold);flex:none;"><use href="#i-list"/></svg>
+        <div style="flex:1;min-width:0;"><div style="font-size:13.5px;font-weight:650;">Falta el conteo de hoy</div>
+        <div style="font-size:12px;color:var(--text2);" id="cierre-conteo-txt"></div></div>
+        <span style="color:var(--text3);font-size:16px;">›</span></div>
+      <div class="fg" style="margin:10px 0 0;"><label>Si hoy no se pudo contar, escribe por qué (le llega al dueño)</label>
+        <input type="text" id="cierre-motivo-conteo" placeholder="Ej. llegó mucha gente y no dio tiempo"></div>
+    </div>
     <p style="font-size:13px;color:var(--text2);margin:0 0 12px;">Cuenta todo el efectivo del cajón, billete por billete.</p>
     <div class="corte-bills"><div class="cb"><label>$1000</label><input type="number" class="cierre-bill" data-val="1000" placeholder="0" inputmode="numeric" min="0" oninput="cierreSuma()"></div><div class="cb"><label>$500</label><input type="number" class="cierre-bill" data-val="500" placeholder="0" inputmode="numeric" min="0" oninput="cierreSuma()"></div><div class="cb"><label>$200</label><input type="number" class="cierre-bill" data-val="200" placeholder="0" inputmode="numeric" min="0" oninput="cierreSuma()"></div><div class="cb"><label>$100</label><input type="number" class="cierre-bill" data-val="100" placeholder="0" inputmode="numeric" min="0" oninput="cierreSuma()"></div><div class="cb"><label>$50</label><input type="number" class="cierre-bill" data-val="50" placeholder="0" inputmode="numeric" min="0" oninput="cierreSuma()"></div><div class="cb"><label>$20</label><input type="number" class="cierre-bill" data-val="20" placeholder="0" inputmode="numeric" min="0" oninput="cierreSuma()"></div><div class="cb"><label>Monedas $</label><input type="number" id="cierre-monedas" placeholder="0" step="0.5" min="0" inputmode="decimal" oninput="cierreSuma()"></div></div>
     <div class="sr" style="margin-bottom:12px;"><span style="font-size:13px;font-weight:600;">Efectivo contado</span><span class="mono fw7" id="cierre-total" style="font-size:18px;">$0.00</span></div>
@@ -14907,17 +14917,10 @@ function conteoPendienteHoy(){
   return faltan.length?{faltan:faltan.length,total:toca.length,nombres:faltan.slice(0,5).map(i=>i.nombre)}:null;
 }
 window.irAConteo=()=>{
+  if(SESSION?.tipo==='emp') toast('Cuando termines de contar, regresa a Cierre: lo que ya contaste del efectivo se queda.',4500);
   go('inventario');
   setTimeout(()=>{ try{ setInvMode('captura'); }catch(e){} try{ if(invFiltroEstado!=='pendiente') setInvEstadoFiltro('pendiente'); }catch(e){} },300);
 };
-function candadoConteo(){
-  const p=conteoPendienteHoy(); if(!p) return {ok:true};
-  const ir=confirm(`Falta el conteo de inventario: ${p.faltan} de ${p.total} artículos.\n\n${p.nombres.join(', ')}${p.faltan>5?'…':''}\n\nSin conteo no se detectan faltantes.\n\nAceptar: ir a contar ahora.\nCancelar: cerrar sin conteo (hay que decir por qué).`);
-  if(ir){ irAConteo(); return {ok:false}; }
-  const motivo=(prompt('¿Por qué no se hizo el conteo hoy? Le llega al dueño.')||'').trim();
-  if(motivo.length<5){ toast('Para cerrar sin conteo hay que escribir el motivo',3500,'warn'); return {ok:false}; }
-  return {ok:true,sinConteo:{faltan:p.faltan,total:p.total,motivo}};
-}
 function avisoConteoHtml(){
   const p=conteoPendienteHoy(); if(!p) return '';
   return `<div onclick="irAConteo()" style="cursor:pointer;display:flex;gap:10px;align-items:center;background:var(--surface2);border-radius:var(--rsm);padding:11px 13px;margin-bottom:10px;">
@@ -14932,8 +14935,10 @@ function avisoConteoHtml(){
 function renderCierre(){
   renderMovHoy();
   const hoy=D.caja.find(c=>c.fecha===today());
-  if($('cierre-estado')) $('cierre-estado').innerHTML=avisoConteoHtml()+(hoy?.corteHora
-    ?`<div style="font-size:13px;color:var(--teal);font-weight:600;margin-bottom:10px;">✓ Último cierre guardado a las ${esc(hoy.corteHora)}</div>`:'');
+  if($('cierre-estado')) $('cierre-estado').innerHTML=hoy?.corteHora
+    ?`<div style="font-size:13px;color:var(--teal);font-weight:600;margin-bottom:10px;">✓ Último cierre guardado a las ${esc(hoy.corteHora)}</div>`:'';
+  const p=conteoPendienteHoy(), box=$('cierre-conteo');
+  if(box){ box.style.display=p?'':'none'; if(p&&$('cierre-conteo-txt')) $('cierre-conteo-txt').textContent=`${p.faltan} de ${p.total} artículos sin contar · toca para ir a contar`; }
 }
 window.cierreSuma=()=>{
   const t=denomSuma(leerDenom('.cierre-bill','cierre-monedas'));
@@ -14945,11 +14950,24 @@ window.guardarCierre=async()=>{
   const contado=denomSuma(denom);
   const tcReal=parseFloat($('cierre-terminal')?.value)||0;
   const propinas=parseFloat($('cierre-propinas')?.value)||0;
-  const cand=candadoConteo(); if(!cand.ok) return;
+  // v15.96 (24-nov): el candado de v15.95 abría un aviso cuyo "Aceptar"
+  // mandaba a contar SIN guardar el cierre. Del 13 al 23-nov no se guardó
+  // ni un cierre. Ahora el cierre nunca saca a nadie de la pantalla: si
+  // falta el conteo, basta escribir por qué en el renglón de arriba.
+  const pend=conteoPendienteHoy(); let sinConteo=null;
+  if(pend){
+    const m=($('cierre-motivo-conteo')?.value||'').trim();
+    if(m.length<4){
+      toast(`Faltan ${pend.faltan} de ${pend.total} artículos por contar. Cuéntalos o escribe arriba por qué no se pudo; lo que ya contaste del efectivo no se borra.`,6000,'warn');
+      const el=$('cierre-motivo-conteo'); if(el){ el.style.border='2px solid var(--red)'; el.scrollIntoView({behavior:'smooth',block:'center'}); el.focus(); setTimeout(()=>{el.style.border='';},4000); }
+      return;
+    }
+    sinConteo={faltan:pend.faltan,total:pend.total,motivo:m};
+  }
   if(!confirm(`Vas a guardar el cierre:\n\nEfectivo contado: ${fmt(contado)}\n${denomTxt(denom)||'Sin billetes'}\nTerminal: ${fmt(tcReal)}\n\n¿Lo contaste bien?`)) return;
   const {corte,cajaData}=armarCorte({td:today(),contado,tcReal,propinas,denomContado:denom,
     nota:$('cierre-nota')?.value?.trim()||'',cerroNombres:[SESSION.nombre],cerroE1:false,cerroE2:false,realizadoPor:SESSION.nombre,ciego:true});
-  if(cand.sinConteo){ corte.sinConteo=cand.sinConteo; logAudit('corte_sin_conteo',{...cand.sinConteo,cerro:SESSION.nombre}); }
+  if(sinConteo){ corte.sinConteo=sinConteo; logAudit('corte_sin_conteo',{...sinConteo,cerro:SESSION.nombre}); }
   await fsSetCritical('cortes',corte);
   await fsSet('caja',cajaData);
   logAudit('corte_realizado',{ciego:true,contado,cerro:SESSION.nombre});
@@ -14961,7 +14979,7 @@ window.guardarCierre=async()=>{
     +(corte.nota?`\nNota: ${corte.nota}`:'')
     +(corte.sinConteo?`\nSIN CONTEO (${corte.sinConteo.faltan} de ${corte.sinConteo.total}): ${corte.sinConteo.motivo}`:''),'cierre');
   document.querySelectorAll('.cierre-bill').forEach(el=>el.value='');
-  ['cierre-monedas','cierre-terminal','cierre-propinas','cierre-nota'].forEach(id=>{if($(id))$(id).value='';});
+  ['cierre-monedas','cierre-terminal','cierre-propinas','cierre-nota','cierre-motivo-conteo'].forEach(id=>{if($(id))$(id).value='';});
   cierreSuma();
   toast('✓ Cierre guardado',3000);
   renderCierre();
@@ -15463,7 +15481,7 @@ window.realizarCorte=async()=>{
 
   // ══ CORTE GUIADO: descuadre grande exige motivo escrito (va a bitácora) ══
   const notaCorte=$('corte-nota')?.value?.trim()||'';
-  const cand=candadoConteo(); if(!cand.ok) return;
+  const pend=conteoPendienteHoy();   // v15.96: al dueño no se le bloquea el corte
   if(Math.abs(diferencia)>CORTE_UMBRAL_DESCUADRE && !notaCorte){
     toast(`🚨 ${diferencia<0?'FALTAN':'SOBRAN'} ${fmt(Math.abs(diferencia))}. Escribe el motivo en la Nota para poder cerrar el corte.`,5500,'error');
     const n=$('corte-nota');
@@ -15480,7 +15498,7 @@ window.realizarCorte=async()=>{
   const {corte,cajaData,ventasTotalReal}=armarCorte({td,contado,tcReal:tcRealV,propinas:propinasV,nota:notaCorte,
     denomContado:leerDenom('.corte-bill','corte-monedas'),cerroNombres:nombresCerro,
     cerroE1:$('cdc')?.checked||false,cerroE2:$('ccc')?.checked||false,realizadoPor:SESSION?.nombre||activeVend?.nombre||'Admin'});
-  if(cand.sinConteo){ corte.sinConteo=cand.sinConteo; logAudit('corte_sin_conteo',{...cand.sinConteo,cerro:corte.realizadoPor}); }
+  if(pend) corte.sinConteo={faltan:pend.faltan,total:pend.total,motivo:'corte del dueño'};
   await fsSet('cortes',corte);
   // A4: bitácora inmutable del corte
   logAudit('corte_realizado',{esperado:corte.esperado,contado:corte.contado,diferencia:corte.diferencia,motivo:corte.nota||'—',cerro:corte.cerroNombres?.join(' y ')||corte.realizadoPor,tcReal:corte.tcReal||0,tcDiff:corte.tcDiff||0,ventasTotalReal:corte.ventasTotalReal||corte.ventasTotal});
@@ -22174,6 +22192,14 @@ function atencionDueno(){
     }
     const fu=Object.values(porArt).filter(a=>a.n>=3&&a.falta>=Math.ceil(a.n*0.6)&&a.pesos<=-50).sort((a,b)=>a.pesos-b.pesos).slice(0,2);
     if(fu.length) out.push({sev:1,txt:`Fuga esta semana: ${fu.map(a=>a.inv.nombre).join(' y ')}`,det:fu.map(a=>`faltó ${a.falta} de ${a.n} conteos · ${fmt(Math.abs(r2(a.pesos)))}`).join(' · '),ir:'inventario'});
+  }catch(e){}
+  // v15.96: del 13 al 23-nov nadie guardó cierre y el Panel no lo decía
+  try{
+    const hace10=localDate(new Date(Date.now()-10*864e5));
+    const conCorte=new Set(D.cortes.map(c=>c.fecha));
+    const sinCorte=[...new Set(D.ventas.filter(v=>!v.anulada&&v.fecha>=hace10&&v.fecha<td).map(v=>v.fecha))].filter(f=>!conCorte.has(f)).sort();
+    if(sinCorte.length) out.push({sev:0,txt:`No se hizo corte ${sinCorte.length===1?'el':'en'} ${sinCorte.length} día${sinCorte.length===1?'':'s'}: ${sinCorte.slice(-6).map(f=>fmtFecha(f)).join(', ')}`,
+      det:'Sin corte no se sabe si cuadró el efectivo. El cierre se hace en la pestaña Cierre al final del día.',ir:'caja'});
   }catch(e){}
   try{
     const hace3=localDate(new Date(Date.now()-3*864e5));

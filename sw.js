@@ -1,5 +1,5 @@
 // Service Worker — El Huerto v13.1
-const CACHE_NAME = 'el-huerto-v15.95'; // Archivo de ventas, meta del mes y conteo antes del cierre
+const CACHE_NAME = 'el-huerto-v15.96'; // Cierre sin ventanas (el candado bloqueaba cierres) y aviso de días sin corte
 const ASSETS = [
   '/',
   '/index.html',
