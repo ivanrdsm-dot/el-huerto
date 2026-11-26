@@ -1,5 +1,5 @@
 // Service Worker — El Huerto v13.1
-const CACHE_NAME = 'el-huerto-v15.98'; // Cuadre de inventario: había + compré − vendí − tiré contra lo contado
+const CACHE_NAME = 'el-huerto-v15.99'; // Sin emoji en la interfaz: iconos de línea y palabras
 const ASSETS = [
   '/',
   '/index.html',
