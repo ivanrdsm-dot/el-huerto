@@ -2248,13 +2248,18 @@ nav{padding-top:env(safe-area-inset-top);}
 
   <!-- Modo: Captura | Dashboard (admin) -->
   <div id="inv-modo-tabs" style="display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap;">
-    <button class="kpi-tab on" onclick="setInvMode('captura')" data-mode="captura"><svg class="ic"><use href="#i-receipt"/></svg> Captura del día</button>
-    <button class="kpi-tab" onclick="setInvMode('dashboard')" data-mode="dashboard" id="inv-tab-dashboard"><svg class="ic"><use href="#i-chart"/></svg> Dashboard</button>
-    <button class="kpi-tab" onclick="setInvMode('historial')" data-mode="historial" id="inv-tab-hist"><svg class="ic"><use href="#i-trend"/></svg> Histórico</button>
+    <!-- Orden del trabajo de la semana: contar → comprar → cuadrar → controlar.
+         "Comprar" era "Dashboard": ahí vive la orden de compra con vida útil.
+         "Cuadre" es nuevo (v15.98): había + compré − vendí − tiré contra lo contado. -->
+    <button class="kpi-tab on" onclick="setInvMode('captura')" data-mode="captura"><svg class="ic"><use href="#i-receipt"/></svg> Contar hoy</button>
+    <button class="kpi-tab" onclick="setInvMode('dashboard')" data-mode="dashboard" id="inv-tab-dashboard"><svg class="ic"><use href="#i-basket"/></svg> Comprar</button>
+    <button class="kpi-tab" onclick="setInvMode('cuadre')" data-mode="cuadre" id="inv-tab-cuadre"><svg class="ic"><use href="#i-table"/></svg> Cuadre</button>
     <button class="kpi-tab" onclick="setInvMode('control')" data-mode="control" id="inv-tab-control"><svg class="ic"><use href="#i-target"/></svg> Control</button>
+    <button class="kpi-tab" onclick="setInvMode('historial')" data-mode="historial" id="inv-tab-hist"><svg class="ic"><use href="#i-trend"/></svg> Histórico</button>
     <button class="kpi-tab" onclick="setInvMode('admin')" data-mode="admin" id="inv-tab-admin"><svg class="ic"><use href="#i-gear"/></svg> Productos</button>
     <div style="flex:1;"></div>
     <button class="btn bs bsm" id="btn-hoja-compras" onclick="hojaComprasPDF()" style="font-weight:700;display:none;"><svg class="ic"><use href="#i-printer"/></svg> Hoja de compras</button>
+    <button class="btn bs bsm" id="btn-reporte-inv" onclick="cuadrePDF()" style="font-weight:700;display:none;"><svg class="ic"><use href="#i-download"/></svg> Reporte de inventario</button>
     <button class="btn bor bsm" onclick="abrirMermaModal()" style="font-weight:700;">Registrar merma</button>
   </div>
 
@@ -2472,6 +2477,19 @@ nav{padding-top:env(safe-area-inset-top);}
         </div>
       </div>
 
+      <!-- Inventario: cuadre + plan de compra + pendientes (v15.98) -->
+      <div style="background:#fff;border:1px solid var(--border);border-radius:var(--rsm);padding:11px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+          <div>
+            <strong style="font-size:13px;"><svg class="ic"><use href="#i-box"/></svg> Reporte de inventario</strong>
+            <div style="font-size:11px;color:var(--text3);">Cuadre de la semana pasada en pesos, artículo por artículo, plan de compra y lo que falta registrar</div>
+          </div>
+          <div style="display:flex;gap:5px;">
+            <button class="btn bd bsm" onclick="cuadrePDF()"><svg class="ic"><use href="#i-download"/></svg> PDF</button>
+            <button class="btn bs bsm" onclick="go('inventario');setInvMode('cuadre')">Ver en pantalla</button>
+          </div>
+        </div>
+      </div>
       <!-- Solo ventas -->
       <div style="background:#fff;border:1px solid var(--border);border-radius:var(--rsm);padding:11px;">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
@@ -17919,6 +17937,295 @@ function renderMermaCard(){
       <span class="mono ${d.neto<0?'ar':'ag'}">${d.neto<0?'faltó':'sobró'} ${fmt(Math.abs(d.neto))}</span></div>`).join('')}`:''}
   </div>`;
 }
+// ══════════════════════════════════════════════════════════════
+// CUADRE DE INVENTARIO (v15.98 · 26-nov)
+// Iván: "que se contabilicen todos los productos". Sale del proyecto
+// de Investigación de Operaciones: el modelo solo sirve si cada gramo
+// que entra tiene una salida explicada. Para cada artículo que se
+// cuenta, entre su último conteo antes del período y su último conteo
+// dentro del período:
+//   había + compré − se vendió (por receta) − tiré (merma registrada)
+//   = debería haber;   contado − debería haber = diferencia sin explicar
+// En pesos, al precio actual del insumo. Y aparte, lo que impide que
+// cuadre: ventas sin receta, compras que no entran a ningún artículo,
+// insumos sin precio y artículos que no se contaron.
+// Todo sale de lo que ya está en memoria: no lee nada nuevo de Firestore.
+// ══════════════════════════════════════════════════════════════
+let CUADRE_PER='semana_pasada', CUADRE_TODOS=false, _cuadreMemo=null;
+function cuadreRango(per){
+  const td=today(), lun=getMonday(td);
+  if(per==='esta') return {desde:lun,hasta:td,txt:'Esta semana'};
+  const fin=new Date(lun+'T12:00:00'); fin.setDate(fin.getDate()-1);
+  const ini=new Date(lun+'T12:00:00'); ini.setDate(ini.getDate()-(per==='4sem'?28:7));
+  return {desde:localDate(ini),hasta:localDate(fin),txt:per==='4sem'?'Últimas 4 semanas':'Semana pasada'};
+}
+// Lo que se gastó de cada insumo por día según las recetas de lo vendido,
+// y lo vendido que no tiene receta (no descuenta nada del inventario).
+function consumoRecetaPorDia(desde,hasta){
+  const cons={}, sinReceta={};
+  for(const v of D.ventas){
+    if(v.anulada||!v.fecha||v.fecha<desde||v.fecha>hasta) continue;
+    for(const item of expandirItems(v.items||[])){
+      const n=item.qty||1;
+      const rid=prodRecetaPorEleccion(item.id,item.prep);
+      const rec=D.recetas.find(r=>r.prodId===rid);
+      if(!rec||!(rec.ings||[]).length){
+        const nom=D.productos.find(p=>p.id===item.id)?.nombre||item.nombre||String(item.id);
+        const s=(sinReceta[nom]??={n:0,pesos:0}); s.n+=n; s.pesos=r2(s.pesos+(Number(item.precio)||0)*n);
+        continue;
+      }
+      const ings=rid!==item.id?[...rec.ings]:[...rec.ings,...ingsDeToppings(item.id,item.prep).ings];
+      for(const ing of ings){
+        const inv=D.inventario.find(i=>i.id==ing.invId)||(ing.nombre&&D.inventario.find(i=>normInvNombre(i.nombre)===normInvNombre(ing.nombre)));
+        const q=parseFloat(ing.qty); if(!inv||!(q>0)) continue;
+        const qi=qtyToInvUnit(q*n,ing.unit,inv.unit); if(qi==null) continue;
+        const m=(cons[inv.id]??={}); m[v.fecha]=(m[v.fecha]||0)+qi;
+      }
+    }
+  }
+  return {cons,sinReceta};
+}
+function cuadreInventario(per){
+  const R=cuadreRango(per);
+  const llave=[per,today(),D.ventas.length,D.gastos.length,D.invDiario.length,D.inventario.length,(D.kpiCaptura||[]).length,D.recetas.length].join('|');
+  if(_cuadreMemo&&_cuadreMemo.llave===llave) return _cuadreMemo.r;
+  const {desde,hasta}=R;
+  const x=new Date(desde+'T12:00:00'); x.setDate(x.getDate()-21); const desdeExt=localDate(x);
+  const {cons}=consumoRecetaPorDia(desdeExt,hasta);
+  const {sinReceta}=consumoRecetaPorDia(desde,hasta);
+  const idx=indiceCompras();
+  const mermas=(D.kpiCaptura||[]).filter(k=>k.tipo==='merma'&&k.insumoId!=null&&k.fecha>=desdeExt&&k.fecha<=hasta);
+  // Un conteo por artículo y día: si se recapturó, manda el último.
+  const caps={};
+  for(const c of D.invDiario){
+    if(c.qty==null||!c.fecha||c.fecha<desdeExt||c.fecha>hasta) continue;
+    const m=(caps[c.productoId]??={}); const p=m[c.fecha];
+    if(!p||(c.ts||0)>=(p.ts||0)) m[c.fecha]=c;
+  }
+  const filas=[], sinConteo=[], sinPrecio=[], imposibles=[];
+  for(const inv of invConteo()){
+    const m=caps[inv.id]||{}, fs=Object.keys(m).sort();
+    const compraEn=(a,b)=>(idx[inv.id]||[]).filter(c=>c.f>a&&c.f<=b);
+    const usoEn=(a,b)=>Object.entries(cons[inv.id]||{}).reduce((s,[f,q])=>f>a&&f<=b?s+q:s,0);
+    const a=[...fs].reverse().find(f=>f<desde)||fs.find(f=>f>=desde&&f<=hasta);
+    const b=a?[...fs].reverse().find(f=>f>a&&f<=hasta):null;
+    if(!a||!b){
+      const antes=addDiasISO(desde,-1), sePidio=usoEn(antes,hasta)>0||compraEn(antes,hasta).length>0;
+      if(sePidio) sinConteo.push(inv);
+      continue;
+    }
+    const cs=compraEn(a,b);
+    const compras=r2(cs.reduce((s,c)=>s+(c.q||0),0)), comprasSinUnidad=cs.filter(c=>c.q==null).length;
+    const vendido=Math.round(usoEn(a,b)*1000)/1000;
+    const merma=Math.round(mermas.filter(k=>k.insumoId==inv.id&&k.fecha>a&&k.fecha<=b).reduce((s,k)=>s+(Number(k.cantidad)||0),0)*1000)/1000;
+    const ini=Number(m[a].qty)||0, fin=Number(m[b].qty)||0;
+    const deberia=Math.round((ini+compras-vendido-merma)*1000)/1000;
+    const dif=Math.round((fin-deberia)*1000)/1000;
+    const precio=inv.precio>0?inv.precio:null;
+    const px=q=>precio!=null?r2(q*precio):null;
+    const f={inv,a,b,ini,compras,vendido,merma,deberia,fin,dif,precio,comprasSinUnidad,
+      p:{ini:px(ini),compras:px(compras),vendido:px(vendido),merma:px(merma),deberia:px(deberia),fin:px(fin),dif:px(dif)}};
+    if(precio==null){ if(vendido>0||compras>0) sinPrecio.push(inv); f.sinPrecio=true; }
+    // Una diferencia de miles de pesos en un solo artículo es un dedazo
+    // al contar (gramos por kilos), no merma: aparte, para revisarla.
+    if(f.p.dif!=null&&Math.abs(f.p.dif)>5000) imposibles.push(f); else filas.push(f);
+  }
+  const suma=k=>r2(filas.reduce((s,f)=>s+(f.p[k]||0),0));
+  const tot={ini:suma('ini'),compras:suma('compras'),vendido:suma('vendido'),merma:suma('merma'),deberia:suma('deberia'),fin:suma('fin')};
+  tot.dif=r2(tot.fin-tot.deberia);
+  tot.falta=r2(filas.reduce((s,f)=>s+((f.p.dif||0)<0?-f.p.dif:0),0));
+  tot.sobra=r2(filas.reduce((s,f)=>s+((f.p.dif||0)>0?f.p.dif:0),0));
+  // Qué tan completo está el registro
+  const vs=D.ventas.filter(v=>!v.anulada&&v.fecha>=desde&&v.fecha<=hasta);
+  const venta=r2(vs.reduce((s,v)=>s+(v.total||0),0));
+  const ventaCosteada=r2(vs.filter(v=>v.foodCostCompleto===true).reduce((s,v)=>s+(v.total||0),0));
+  const invs=D.inventario.map(i=>({i,k:normInvNombre(i.nombre)}));
+  let compraTot=0, compraLigada=0; const sinArticulo={};
+  for(const g of D.gastos){
+    const fl=llegadaDe(g); if(!fl||fl<desde||fl>hasta) continue;
+    for(const pt of (g.partidas||[])){
+      const imp=Number(pt.i)||0, nom=pt.art||pt.c; if(!nom) continue;
+      compraTot+=imp;
+      const k=normInvNombre(nom);
+      if(invs.find(z=>z.k===k)||(!pt.art&&invs.find(z=>mismoInsumo(k,z.i.nombre)))) compraLigada+=imp;
+      else { const s=(sinArticulo[pt.c||nom]??={pesos:0,veces:0}); s.pesos=r2(s.pesos+imp); s.veces++; }
+    }
+  }
+  const conMov=filas.length+imposibles.length+sinConteo.length;
+  const cobertura={
+    ventas:venta>0?ventaCosteada/venta*100:null,
+    conteo:conMov>0?(filas.length)/conMov*100:null,
+    compras:compraTot>0?compraLigada/compraTot*100:null
+  };
+  const r={...R,filas:filas.sort((p,q)=>Math.abs(q.p.dif??0)-Math.abs(p.p.dif??0)),tot,venta,ventaCosteada,cobertura,
+    sinReceta:Object.entries(sinReceta).map(([nom,s])=>({nom,...s})).sort((p,q)=>q.n-p.n),
+    sinArticulo:Object.entries(sinArticulo).map(([nom,s])=>({nom,...s})).sort((p,q)=>q.pesos-p.pesos),
+    sinConteo,sinPrecio,imposibles,compraTot:r2(compraTot),compraLigada:r2(compraLigada)};
+  _cuadreMemo={llave,r};
+  return r;
+}
+function addDiasISO(f,n){ const d=new Date(f+'T12:00:00'); d.setDate(d.getDate()+n); return localDate(d); }
+const cuadrePct=v=>v==null?'sin datos':`${Math.round(v)}%`;
+function cuadreBarra(lab,v,detalle){
+  const col=v==null?'var(--text3)':v>=90?'var(--accent)':v>=70?'var(--gold)':'var(--red)';
+  return `<div style="margin:8px 0;">
+    <div style="display:flex;justify-content:space-between;font-size:12.5px;"><span style="font-weight:650;">${lab}</span><span class="mono" style="font-weight:700;color:${col};">${cuadrePct(v)}</span></div>
+    <div style="height:7px;border-radius:4px;background:var(--surface2);overflow:hidden;margin:4px 0;"><div style="height:100%;width:${Math.max(0,Math.min(100,v||0))}%;background:${col};"></div></div>
+    <div style="font-size:11px;color:var(--text3);">${detalle}</div></div>`;
+}
+window.setCuadrePer=p=>{CUADRE_PER=p;CUADRE_TODOS=false;renderInv();};
+window.cuadreVerTodos=()=>{CUADRE_TODOS=!CUADRE_TODOS;renderInv();};
+function renderInvCuadre(){
+  const C=cuadreInventario(CUADRE_PER), T=C.tot;
+  const pctVenta=v=>C.venta>0?` · ${(Math.abs(v)/C.venta*100).toFixed(1)}% de la venta`:'';
+  const btnPer=(k,t)=>`<button class="btn ${CUADRE_PER===k?'bp':'bs'} bsm" onclick="setCuadrePer('${k}')">${t}</button>`;
+  const linea=(lab,v,signo,fuerte)=>`<div class="sr" style="${fuerte?'font-weight:700;border-top:1px solid var(--border);padding-top:8px;':''}">
+    <span style="font-size:13px;">${lab}</span><span class="mono" style="font-size:13.5px;">${signo}${fmt(Math.abs(v))}</span></div>`;
+  const colDif=T.dif<-1?'var(--red)':T.dif>1?'var(--goldd)':'var(--accent)';
+  const q=(f,v)=>cantTxt(v,f.inv.unit);
+  const filas=CUADRE_TODOS?C.filas:C.filas.slice(0,20);
+  const lista=(arr,fn,vacio)=>arr.length?arr.map(fn).join(''):`<div style="font-size:12px;color:var(--text3);">${vacio}</div>`;
+  return `
+  <div class="card" style="margin-bottom:12px;">
+    <div class="sh"><span class="ct" style="margin-bottom:0;">Cuadre de inventario</span>
+      <div style="display:flex;gap:5px;flex-wrap:wrap;">${btnPer('esta','Esta semana')}${btnPer('semana_pasada','Semana pasada')}${btnPer('4sem','Últimas 4 semanas')}
+        <button class="btn bd bsm" onclick="cuadrePDF()"><svg class="ic"><use href="#i-download"/></svg> Reporte PDF</button></div></div>
+    <p style="font-size:11.5px;color:var(--text3);margin:4px 0 10px;">${C.txt}: ${fmtFecha(C.desde)} al ${fmtFecha(C.hasta)}. Cada artículo va de su último conteo antes del período a su último conteo dentro del período. En pesos, al precio actual de cada insumo.</p>
+    <div class="g2" style="gap:14px;">
+      <div>
+        <div style="font-size:12px;font-weight:700;margin-bottom:4px;">1. Resumen en pesos</div>
+        ${linea('Había al empezar',T.ini,'')}
+        ${linea('Más lo que se compró',T.compras,'+ ')}
+        ${linea('Menos lo vendido, según las recetas',T.vendido,'- ')}
+        ${linea('Menos la merma registrada',T.merma,'- ')}
+        ${linea('Debería haber',T.deberia,'',true)}
+        ${linea('Se contó',T.fin,'')}
+        <div class="sr" style="font-weight:700;"><span style="font-size:13px;">Diferencia sin explicar</span>
+          <span class="mono" style="font-size:14px;color:${colDif};">${T.dif<0?'faltan ':'sobran '}${fmt(Math.abs(T.dif))}</span></div>
+        <div style="font-size:11px;color:var(--text3);margin-top:4px;">Faltó ${fmt(T.falta)}${pctVenta(T.falta)} · sobró ${fmt(T.sobra)}. Lo que falta es merma sin registrar, porciones más grandes que la receta o algo que salió sin cobrarse. Lo que sobra casi siempre es una compra sin registrar o una receta que descuenta de más.</div>
+      </div>
+      <div>
+        <div style="font-size:12px;font-weight:700;margin-bottom:4px;">2. Qué tan completo está el registro</div>
+        ${cuadreBarra('Ventas con receta completa',C.cobertura.ventas,`${fmt(C.ventaCosteada)} de ${fmt(C.venta)} vendidos descuentan todos sus insumos`)}
+        ${cuadreBarra('Artículos que cuadran',C.cobertura.conteo,`${C.filas.length} con conteo al inicio y al final · ${C.sinConteo.length} sin conteo · ${C.imposibles.length} con cifra imposible`)}
+        ${cuadreBarra('Compras que entran al inventario',C.cobertura.compras,`${fmt(C.compraLigada)} de ${fmt(C.compraTot)} en tickets con partidas`)}
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:12px;">
+    <div class="sh"><span class="ct" style="margin-bottom:0;">3. Artículo por artículo</span>
+      <span style="font-size:11.5px;color:var(--text3);">ordenado por la diferencia más grande</span></div>
+    ${C.filas.length?`<div style="overflow-x:auto;"><table class="tbl" style="font-size:12px;">
+      <thead><tr><th>Artículo</th><th style="text-align:right;">Había</th><th style="text-align:right;">Compré</th><th style="text-align:right;">Vendí</th><th style="text-align:right;">Tiré</th><th style="text-align:right;">Debería</th><th style="text-align:right;">Conté</th><th style="text-align:right;">Diferencia</th></tr></thead>
+      <tbody>${filas.map(f=>`<tr>
+        <td>${esc(f.inv.nombre)}<div style="font-size:10.5px;color:var(--text3);">${fmtFecha(f.a)} al ${fmtFecha(f.b)}${f.sinPrecio?' · sin precio':''}${f.comprasSinUnidad?' · una compra sin unidad':''}</div></td>
+        <td class="mono" style="text-align:right;">${q(f,f.ini)}</td>
+        <td class="mono" style="text-align:right;">${f.compras?q(f,f.compras):''}</td>
+        <td class="mono" style="text-align:right;">${f.vendido?q(f,f.vendido):''}</td>
+        <td class="mono" style="text-align:right;">${f.merma?q(f,f.merma):''}</td>
+        <td class="mono" style="text-align:right;">${q(f,f.deberia)}</td>
+        <td class="mono" style="text-align:right;">${q(f,f.fin)}</td>
+        <td class="mono" style="text-align:right;font-weight:700;color:${f.dif<0?'var(--red)':f.dif>0?'var(--goldd)':'var(--text2)'};">${f.dif>0?'+':''}${q(f,f.dif)}${f.p.dif!=null?`<div style="font-weight:600;">${f.p.dif<0?'-':''}${fmt(Math.abs(f.p.dif))}</div>`:''}</td>
+      </tr>`).join('')}</tbody></table></div>
+      ${C.filas.length>20?`<button class="btn bs bsm" style="margin-top:8px;" onclick="cuadreVerTodos()">${CUADRE_TODOS?'Ver solo los 20 primeros':`Ver los ${C.filas.length} artículos`}</button>`:''}`
+    :'<p style="font-size:12px;color:var(--text3);">Todavía no hay dos conteos del mismo artículo en este período.</p>'}
+  </div>
+
+  <div class="card" style="margin-bottom:12px;">
+    <div class="ct">4. Lo que falta para que todo cuadre</div>
+    <div class="g2" style="gap:14px;">
+      <div>
+        <div style="font-size:12px;font-weight:700;margin:4px 0;">Se vendió sin receta (${C.sinReceta.length})</div>
+        <div style="font-size:11px;color:var(--text3);margin-bottom:4px;">Estas ventas no descuentan nada del inventario.</div>
+        ${lista(C.sinReceta.slice(0,10),s=>`<div class="sr" style="font-size:12px;"><span>${esc(s.nom)}</span><span class="mono">${s.n} pz</span></div>`,'Todo lo vendido tiene receta.')}
+        ${C.sinReceta.length?`<button class="btn bs bsm" style="margin-top:6px;" onclick="go('recetas')">Ir a Recetas</button>`:''}
+        <div style="font-size:12px;font-weight:700;margin:12px 0 4px;">Artículos sin contar en el período (${C.sinConteo.length})</div>
+        <div style="font-size:11px;color:var(--text3);margin-bottom:4px;">Se usaron o se compraron, pero no tienen dos conteos para cuadrarlos.</div>
+        ${lista(C.sinConteo.slice(0,12),i=>`<div style="font-size:12px;padding:2px 0;">${esc(i.nombre)}</div>`,'Todos se contaron.')}
+      </div>
+      <div>
+        <div style="font-size:12px;font-weight:700;margin:4px 0;">Compras que no entran a ningún artículo (${C.sinArticulo.length})</div>
+        <div style="font-size:11px;color:var(--text3);margin-bottom:4px;">Partidas de tickets que no se ligaron al inventario. Si son insumos, vincúlalas en Compras.</div>
+        ${lista(C.sinArticulo.slice(0,10),s=>`<div class="sr" style="font-size:12px;"><span>${esc(s.nom)}</span><span class="mono">${fmt(s.pesos)}</span></div>`,'Todas las compras entraron al inventario.')}
+        <div style="font-size:12px;font-weight:700;margin:12px 0 4px;">Insumos sin precio (${C.sinPrecio.length})</div>
+        <div style="font-size:11px;color:var(--text3);margin-bottom:4px;">Se mueven, pero no se pueden valuar en pesos.</div>
+        ${lista(C.sinPrecio.slice(0,10),i=>`<div style="font-size:12px;padding:2px 0;">${esc(i.nombre)}</div>`,'Todos tienen precio.')}
+        ${C.imposibles.length?`<div style="font-size:12px;font-weight:700;margin:12px 0 4px;color:var(--goldd);">Cifras imposibles, revisa cómo se contaron (${C.imposibles.length})</div>
+        ${C.imposibles.map(f=>`<div class="sr" style="font-size:12px;"><span>${esc(f.inv.nombre)}</span><span class="mono">conté ${cantTxt(f.fin,f.inv.unit)}, debería ${cantTxt(f.deberia,f.inv.unit)}</span></div>`).join('')}`:''}
+      </div>
+    </div>
+  </div>
+  ${renderMermaCard()}`;
+}
+// ── Reporte de inventario en PDF: un solo documento, por secciones,
+// sin emoji ni símbolos que la letra del PDF no sabe dibujar.
+window.cuadrePDF=()=>{
+  if(SESSION?.tipo!=='admin'){toast('Solo el administrador: el reporte lleva costos',2600,'warn');return;}
+  const J=window.jspdf?.jsPDF; if(!J){toast('Cargando la librería de PDF, intenta otra vez',2500,'warn');return;}
+  const C=cuadreInventario(CUADRE_PER), T=C.tot;
+  const doc=new J(); const W=doc.internal.pageSize.getWidth(), H=doc.internal.pageSize.getHeight();
+  const verde=[26,46,24], gris=[110,110,110];
+  const titulo=(t,y)=>{ doc.setFont('helvetica','bold');doc.setFontSize(12);doc.setTextColor(...verde);doc.text(t,14,y); return y+3; };
+  const nota=(t,y)=>{ doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.setTextColor(...gris);
+    const ls=doc.splitTextToSize(t,W-28); doc.text(ls,14,y); return y+ls.length*3.8; };
+  const tabla=(y,head,body,cols)=>{ doc.autoTable({startY:y,head:[head],body,theme:'grid',
+    headStyles:{fillColor:verde,textColor:[255,255,255],fontStyle:'bold',fontSize:8},bodyStyles:{fontSize:8.5,textColor:[40,40,40]},
+    columnStyles:cols||{},margin:{left:14,right:14}}); return doc.lastAutoTable.finalY+8; };
+  const nuevaSi=(y,alto)=>{ if(y>H-alto){doc.addPage();return 18;} return y; };
+  const cant=(f,v)=>cantTxt(v,f.inv.unit);
+  // Portada
+  doc.setFont('helvetica','bold');doc.setFontSize(16);doc.setTextColor(...verde);
+  doc.text('El Huerto · Reporte de inventario',14,17);
+  doc.setFont('helvetica','normal');doc.setFontSize(9.5);doc.setTextColor(...gris);
+  doc.text(`${C.txt}: ${fmtFecha(C.desde)} al ${fmtFecha(C.hasta)} · generado el ${fmtFecha(today())}`,14,23);
+  doc.setDrawColor(126,200,80);doc.setLineWidth(.6);doc.line(14,26,W-14,26);
+  let y=34;
+  y=titulo('1. Resumen en pesos',y);
+  y=tabla(y+1,['Concepto','Pesos'],[
+    ['Había al empezar',fmt(T.ini)],['Más lo que se compró',fmt(T.compras)],['Menos lo vendido, según las recetas',fmt(T.vendido)],
+    ['Menos la merma registrada',fmt(T.merma)],['Debería haber',fmt(T.deberia)],['Se contó',fmt(T.fin)],
+    ['Diferencia sin explicar',`${T.dif<0?'Faltan':'Sobran'} ${fmt(Math.abs(T.dif))}`],
+    ['Faltó en total (artículos con faltante)',`${fmt(T.falta)}${C.venta>0?` (${(T.falta/C.venta*100).toFixed(1)}% de la venta)`:''}`],
+    ['Sobró en total (artículos con sobrante)',fmt(T.sobra)]],{0:{cellWidth:120},1:{halign:'right',fontStyle:'bold'}});
+  y=nota('Cada artículo va de su último conteo antes del período a su último conteo dentro del período, al precio actual del insumo. Lo que falta es merma sin registrar, porciones más grandes que la receta o algo que salió sin cobrarse. Lo que sobra casi siempre es una compra sin registrar o una receta que descuenta de más.',y-3)+5;
+  y=nuevaSi(y,60); y=titulo('2. Qué tan completo está el registro',y);
+  y=tabla(y+1,['Indicador','Avance','Detalle'],[
+    ['Ventas con receta completa',cuadrePct(C.cobertura.ventas),`${fmt(C.ventaCosteada)} de ${fmt(C.venta)}`],
+    ['Artículos que cuadran',cuadrePct(C.cobertura.conteo),`${C.filas.length} cuadran, ${C.sinConteo.length} sin conteo, ${C.imposibles.length} con cifra imposible`],
+    ['Compras que entran al inventario',cuadrePct(C.cobertura.compras),`${fmt(C.compraLigada)} de ${fmt(C.compraTot)}`]],
+    {0:{cellWidth:62},1:{cellWidth:22,halign:'right',fontStyle:'bold'}});
+  y=nuevaSi(y,50); y=titulo('3. Artículo por artículo',y);
+  y=tabla(y+1,['Artículo','Había','Compré','Vendí','Tiré','Debería','Conté','Diferencia','Pesos'],
+    C.filas.map(f=>[f.inv.nombre,cant(f,f.ini),f.compras?cant(f,f.compras):'',f.vendido?cant(f,f.vendido):'',f.merma?cant(f,f.merma):'',
+      cant(f,f.deberia),cant(f,f.fin),`${f.dif>0?'+':''}${cant(f,f.dif)}`,f.p.dif!=null?`${f.p.dif<0?'-':''}${fmt(Math.abs(f.p.dif))}`:'sin precio']),
+    {0:{cellWidth:42},1:{halign:'right'},2:{halign:'right'},3:{halign:'right'},4:{halign:'right'},5:{halign:'right'},6:{halign:'right'},7:{halign:'right',fontStyle:'bold'},8:{halign:'right',fontStyle:'bold'}});
+  // Plan de compra de la semana (modelo de vida útil)
+  const S=surtidoSugerido();
+  if(S.filas.length){
+    y=nuevaSi(y,50); y=titulo('4. Plan de compra de esta semana',y);
+    y=tabla(y+1,['Artículo','Proveedor','Comprar el sábado','Reponer entre semana','Aprox.'],
+      S.filas.filter(f=>f.comprar>0||f.reponer).map(f=>[f.inv.nombre,f.prov||'',f.comprar>0?fmtCant(f.comprar,f.u):'',
+        f.reponer?`${fmtCant(f.reponer.q,f.reponer.u)} el ${f.reponer.dia}`:'',f.costo!=null?fmt(r2((f.costo||0)+(f.reponer?.costo||0))):'']),
+      {0:{cellWidth:52},2:{halign:'right'},3:{halign:'right'},4:{halign:'right'}});
+    y=nota(`Sábado aprox. ${fmt(S.total)}${S.totalRepo?` · entre semana aprox. ${fmt(S.totalRepo)}`:''}. Lo que caduca antes del viernes se compra solo para los días que dura y el resto se repone.`,y-3)+5;
+  }
+  y=nuevaSi(y,50); y=titulo('5. Lo que falta para que todo cuadre',y);
+  const pend=[
+    ...C.sinReceta.map(s=>['Se vendió sin receta',s.nom,`${s.n} pz`]),
+    ...C.sinArticulo.map(s=>['Compra sin artículo',s.nom,fmt(s.pesos)]),
+    ...C.sinConteo.map(i=>['Sin conteo en el período',i.nombre,'']),
+    ...C.sinPrecio.map(i=>['Insumo sin precio',i.nombre,'']),
+    ...C.imposibles.map(f=>['Cifra imposible',f.inv.nombre,`contó ${cantTxt(f.fin,f.inv.unit)}, debía ${cantTxt(f.deberia,f.inv.unit)}`])];
+  if(pend.length) tabla(y+1,['Qué','Artículo o producto','Dato'],pend,{0:{cellWidth:45},1:{cellWidth:85}});
+  else nota('Nada pendiente: todo lo vendido, comprado y contado cuadra.',y+2);
+  const n=doc.getNumberOfPages();
+  for(let i=1;i<=n;i++){ doc.setPage(i); doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(150);
+    doc.text(`El Huerto · Reporte de inventario · página ${i} de ${n}`,W/2,H-8,{align:'center'}); }
+  doc.save(`ElHuerto_Inventario_${C.desde}_${C.hasta}.pdf`);
+  logAudit('reporte_inventario_pdf',{desde:C.desde,hasta:C.hasta,dif:T.dif,articulos:C.filas.length});
+  toast('Reporte de inventario descargado',3000);
+};
 function renderSurtidoCard(){
   const S=surtidoSugerido();
   if(!S.filas.length&&!S.revisar.length) return '';
@@ -18448,7 +18755,7 @@ function renderInvFiltroRes(){
   el.innerHTML=`<div class="card" style="padding:12px;border:1.5px solid var(--accent2);">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
       <span style="font-weight:800;font-size:13px;">${etiquetas[invFiltroEstado]} — ${items.length} producto(s)</span>
-      <button class="btn bs bxs" onclick="setInvEstadoFiltro('${invFiltroEstado}')">✕ Quitar filtro</button>
+      <button class="btn bs bxs" onclick="setInvEstadoFiltro('${invFiltroEstado}')">Quitar filtro</button>
     </div>
     ${items.length===0?'<p style="font-size:12px;color:var(--text3);">Ninguno</p>':
     `<div style="max-height:320px;overflow-y:auto;">`+
@@ -18472,7 +18779,7 @@ function renderInv(){
   // Badge en nav
   const nb=$('nav-alerta');
   if(nb){
-    if(bajos.length>0){nb.style.display='';nb.textContent=bajos.length+' ⚠';}
+    if(bajos.length>0){nb.style.display='';nb.textContent=bajos.length+' por surtir';}
     else{nb.style.display='none';}
   }
   if($('inv-fecha-label'))$('inv-fecha-label').textContent=today();
@@ -18515,6 +18822,8 @@ function renderInv(){
   if($('inv-tab-admin'))$('inv-tab-admin').style.display=isAdmin?'':'none';
   if($('inv-tab-dashboard'))$('inv-tab-dashboard').style.display=isAdmin?'':'none';
   if($('inv-tab-hist'))$('inv-tab-hist').style.display=isAdmin?'':'none';
+  if($('inv-tab-cuadre'))$('inv-tab-cuadre').style.display=isAdmin?'':'none';
+  if($('btn-reporte-inv'))$('btn-reporte-inv').style.display=SESSION?.tipo==='admin'?'':'none';
   // Control habla de pérdidas y de quién estaba: solo el dueño
   const esDueno=SESSION?.tipo==='admin';
   if($('inv-tab-control'))$('inv-tab-control').style.display=esDueno?'':'none';
@@ -18527,6 +18836,7 @@ function renderInv(){
   else if(invModoActivo==='historial') renderInvHistorial();
   else if(invModoActivo==='admin') renderInvAdmin();
   else if(invModoActivo==='control') renderInvControl();
+  else if(invModoActivo==='cuadre'){ const el=$('inv-content'); if(el) el.innerHTML=renderInvCuadre(); }
 }
 
 // ─── Modo CAPTURA (para chicas y admin) ───
@@ -18682,13 +18992,13 @@ function renderInvDashboard(){
   if(bajos.length>0){
     html+=`<div class="card" style="margin-bottom:12px;border:2px solid var(--red);background:#fff5f5;">
       <div class="sh">
-        <span class="ct" style="margin-bottom:0;color:var(--red);">COMPRAS URGENTES (${bajos.length})</span>
+        <span class="ct" style="margin-bottom:0;color:var(--red);">Compras urgentes (${bajos.length})</span>
         <div style="display:flex;gap:5px;">
-          <button class="btn bp bsm" onclick="crearOrdenCompra()"><svg class="ic"><use href="#i-receipt"/></svg> Orden de compra — todo</button>
-          <button class="btn bs bsm" onclick="crearOrdenCompra('frutas_verduras')">🍎 Fruta y verdura</button>
-          <button class="btn bs bsm" onclick="crearOrdenCompra('desechables')">🧴 Desechables</button>
+          <button class="btn bp bsm" onclick="crearOrdenCompra()"><svg class="ic"><use href="#i-receipt"/></svg> Orden de compra completa</button>
+          <button class="btn bs bsm" onclick="crearOrdenCompra('frutas_verduras')">Fruta y verdura</button>
+          <button class="btn bs bsm" onclick="crearOrdenCompra('desechables')">Desechables</button>
           <button class="btn bs bsm" onclick="crearOrdenCompra('abarrotes')"><svg class="ic"><use href="#i-cart"/></svg> Abarrotes</button>
-          <button class="btn bs bsm" onclick="crearOrdenCompra('lacteos_proteinas')">🧀 Lácteos y proteínas</button>
+          <button class="btn bs bsm" onclick="crearOrdenCompra('lacteos_proteinas')">Lácteos y proteínas</button>
           <button class="btn bd bsm" onclick="invExportarCompras()"><svg class="ic"><use href="#i-list"/></svg> Copiar lista</button>
         </div>
       </div>
@@ -18714,7 +19024,7 @@ function renderInvDashboard(){
 
   html+=renderSurtidoCard();
   html+=renderReneeCard();
-  html+=renderMermaCard();
+  // La merma de la semana se mudó a la pestaña Cuadre (v15.98)
 
   // A7: PREDICCIÓN DE FALTANTES — días restantes según consumo real
   const predicciones=items.map(p=>{
@@ -22280,6 +22590,13 @@ function atencionDueno(){
     const fu=Object.values(porArt).filter(a=>a.n>=3&&a.falta>=Math.ceil(a.n*0.6)&&a.pesos<=-50).sort((a,b)=>a.pesos-b.pesos).slice(0,2);
     if(fu.length) out.push({sev:1,txt:`Fuga esta semana: ${fu.map(a=>a.inv.nombre).join(' y ')}`,det:fu.map(a=>`faltó ${a.falta} de ${a.n} conteos · ${fmt(Math.abs(r2(a.pesos)))}`).join(' · '),ir:'inventario'});
   }catch(e){}
+  // v15.98: el cuadre de la semana pasada, si faltó más del 3% de la venta
+  try{ const C=cuadreInventario('semana_pasada');
+    if(C.venta>0&&C.tot.falta/C.venta>0.03) out.push({sev:1,txt:`Cuadre de la semana pasada: faltaron ${fmt(C.tot.falta)} de inventario (${(C.tot.falta/C.venta*100).toFixed(1)}% de la venta)`,
+      det:C.filas.filter(f=>(f.p.dif||0)<0).slice(0,3).map(f=>`${f.inv.nombre} ${fmt(Math.abs(f.p.dif))}`).join(' · '),ir:'cuadre'});
+    if(C.sinReceta.length) out.push({sev:2,txt:`${C.sinReceta.length} producto${C.sinReceta.length===1?'':'s'} se vendi${C.sinReceta.length===1?'ó':'eron'} sin receta la semana pasada`,
+      det:'No descuentan inventario: '+C.sinReceta.slice(0,3).map(x=>x.nom).join(' · '),ir:'recetas'});
+  }catch(e){}
   // v15.96: del 13 al 23-nov nadie guardó cierre y el Panel no lo decía
   try{
     const hace10=localDate(new Date(Date.now()-10*864e5));
@@ -22308,6 +22625,7 @@ function atencionDueno(){
   return out.sort((a,b)=>a.sev-b.sev).slice(0,6);
 }
 window.dbIr=ir=>{
+  if(ir==='cuadre'){ go('inventario'); setInvMode('cuadre'); return; }
   if(ir==='fijos'){ const d=$('db-fijos-det'); if(d){ d.open=true; d.scrollIntoView({behavior:'smooth',block:'start'}); } return; }
   go(ir);
 };
@@ -24017,7 +24335,7 @@ function updateGlobalBadges(){
     const nb=$('nav-alerta');
     if(nb && typeof invEstadoStock==='function'){
       const bajos=invConteo().filter(x=>{const e=invEstadoStock(x);return e.estado==='bajo'||e.estado==='agotado';});
-      if(bajos.length>0){nb.style.display='';nb.textContent=bajos.length+' ⚠';}
+      if(bajos.length>0){nb.style.display='';nb.textContent=bajos.length+' por surtir';}
       else nb.style.display='none';
     }
     // Contador de órdenes activas en la pestaña 🔔 Órdenes
