@@ -1,5 +1,5 @@
 // Service Worker — El Huerto v13.1
-const CACHE_NAME = 'el-huerto-v16.00'; // Completar el cuadre y cierre de semana
+const CACHE_NAME = 'el-huerto-v16.01'; // Buscador y vida útil medida
 const ASSETS = [
   '/',
   '/index.html',

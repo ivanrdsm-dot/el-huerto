@@ -253,6 +253,8 @@ select option{background:var(--surface2);}
 /* SALE SUCCESS OVERLAY */
 .sale-ok-overlay{position:fixed;inset:0;z-index:9500;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(30,70,20,.92);backdrop-filter:blur(8px);opacity:0;pointer-events:none;transition:opacity .25s;}
 .sale-ok-overlay.show{opacity:1;pointer-events:auto;}
+.busca-item{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;text-align:left;background:none;border:none;border-radius:10px;padding:9px 10px;cursor:pointer;color:var(--text);font-family:var(--ui);}
+.busca-item:hover,.busca-item:focus{background:var(--surface2);outline:none;}
 .sale-ok-check{width:90px;height:90px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;font-size:48px;box-shadow:0 4px 30px rgba(0,0,0,.3);animation:salePopIn .4s cubic-bezier(.2,.8,.2,1) both;}
 .sale-ok-total{font-family:var(--ui);font-variant-numeric:tabular-nums;letter-spacing:-.025em;font-size:42px;font-weight:600;color:#fff;margin-top:18px;animation:salePopIn .4s .1s cubic-bezier(.2,.8,.2,1) both;}
 .sale-ok-detail{font-size:16px;color:rgba(255,255,255,.85);margin-top:8px;font-weight:500;animation:salePopIn .4s .18s cubic-bezier(.2,.8,.2,1) both;}
@@ -1240,6 +1242,7 @@ nav{padding-top:env(safe-area-inset-top);}
 <g id="i-trash"><path d="M4 7h16M9.5 7V4.8a.8.8 0 0 1 .8-.8h3.4a.8.8 0 0 1 .8.8V7"/><path d="M6.2 7l.9 12.3a1.8 1.8 0 0 0 1.8 1.7h6.2a1.8 1.8 0 0 0 1.8-1.7L17.8 7"/><path d="M10 11v6M14 11v6"/></g>
 <g id="i-edit"><path d="M15.5 4.5l4 4L8.8 19.2l-4.8.8.8-4.8z"/><path d="M13.5 6.5l4 4"/></g>
 <g id="i-ok"><path d="M5 12.5l4.5 4.5L19 7.5"/></g>
+<g id="i-search"><circle cx="10.5" cy="10.5" r="6.3"/><path d="M15.2 15.2 20.5 20.5"/></g>
 <g id="i-plus"><path d="M12 5v14M5 12h14"/></g>
 <g id="i-wrench"><path d="M14.2 6.3a4.6 4.6 0 0 0 6 6L15 17.5l-4.5-4.5z"/><path d="M10.5 13 4.2 19.3a1.8 1.8 0 0 0 2.5 2.5L13 15.5"/></g>
 </defs></svg>
@@ -1287,6 +1290,7 @@ nav{padding-top:env(safe-area-inset-top);}
   <div class="nright">
     <span id="navDate"></span>
     <span class="nbadge" id="nav-alerta" onclick="go('inventario')"></span>
+    <button id="btn-buscar" onclick="abrirBuscador()" title="Buscar (Ctrl+K)" aria-label="Buscar" style="background:none;border:none;cursor:pointer;padding:4px;color:var(--text2);display:inline-flex;align-items:center;"><svg class="ic" style="width:18px;height:18px;"><use href="#i-search"/></svg></button>
     <button id="theme-toggle" onclick="toggleTheme()" title="Cambiar tema claro/oscuro" style="background:none;border:none;cursor:pointer;padding:4px;color:var(--text2);display:inline-flex;align-items:center;"><svg class="ic" style="width:17px;height:17px;"><use href="#i-moon"/></svg></button>
     <span id="conn-status" class="conn-dot" title="Estado de conexión"></span>
     <div class="sess-badge" id="sess-badge" onclick="lockApp()" title="Cerrar sesión">
@@ -1311,6 +1315,17 @@ nav{padding-top:env(safe-area-inset-top);}
   <button class="mnbtn" onclick="go('nomina')"><span class="mni"><svg class="ic"><use href="#i-people"/></svg></span>Nómina</button>
   <button class="mnbtn" onclick="go('ajustes')"><span class="mni"><svg class="ic"><use href="#i-wrench"/></svg></span>Ajustes</button>
   <button class="mnbtn" id="mnav-mas" onclick="abrirMas()" style="display:none;"><span class="mni"><svg class="ic"><use href="#i-list"/></svg></span>Más</button>
+</div>
+<!-- Buscador (v16.01): pantallas, acciones, insumos, productos, gastos, clientes y días -->
+<div id="busca-modal" class="modal-bg" style="display:none;align-items:flex-start;" onclick="if(event.target===this)cerrarBuscador()">
+  <div class="modal" style="max-width:560px;margin-top:8vh;">
+    <div style="display:flex;gap:8px;align-items:center;">
+      <svg class="ic" style="width:18px;height:18px;color:var(--text3);"><use href="#i-search"/></svg>
+      <input id="busca-q" type="search" autocomplete="off" placeholder="Buscar en El Huerto" oninput="renderBuscador()" style="flex:1;font-size:15px;">
+      <button class="btn bs bxs" onclick="cerrarBuscador()" aria-label="Cerrar"><svg class="ic"><use href="#i-x"/></svg></button>
+    </div>
+    <div id="busca-res" style="max-height:62vh;overflow-y:auto;margin-top:6px;"></div>
+  </div>
 </div>
 <div id="mas-sheet" class="modal-bg" style="display:none;" onclick="if(event.target===this)this.style.display='none'">
   <div class="modal" style="max-width:520px;">
@@ -2901,6 +2916,7 @@ nav{padding-top:env(safe-area-inset-top);}
           <option value="degustacion">Degustación / cortesía</option>
           <option value="otro">Otro</option>
         </select>
+        <div style="font-size:11px;color:var(--text3);margin-top:4px;">Si caducó, el sistema anota cuántos días duró desde que se compró y con eso ajusta la compra de la semana.</div>
       </div>
     </div>
     <div class="fg"><label>Notas (opcional)</label><input type="text" id="merma-notas" placeholder="Ej: se quedó fuera del refri"></div>
@@ -17570,9 +17586,176 @@ function consumoTeoricoSemanal(semanas=SURTIDO_SEMANAS){
 const VIDA_UTIL_NOMBRE=[['fresa',3],['frambuesa',3],['zarzamora',3],['pan para panini',3],['lechuga',4],['espinaca',4],
   ['aguacate',4],['plátano',4],['platano',4],['tiras de pollo',4],['pollo',4],['pechuga de pavo',5],['pavo',5],
   ['mozzarella',7],['jamón serrano',10],['jamon serrano',10],['leche',10]];
+// ══════════════════════════════════════════════════════════════
+// BUSCADOR (v16.01 · 26-nov)
+// Iván: "que se pueda encontrar todo muy fácil". Son unas 20 pantallas
+// repartidas en menús. La lupa de arriba (o Ctrl+K) busca pantallas,
+// pestañas, acciones, insumos, productos del menú, gastos, clientes y
+// días de venta. Lo que se puede contestar sin moverse (cuánto hay de
+// un insumo, cuánto vendió el martes) se contesta en el mismo renglón.
+// Respeta los permisos: cada resultado pide su página a canAccess.
+// ══════════════════════════════════════════════════════════════
+const bnorm=t=>String(t||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+const BUSCA_SITIOS=[
+  {t:'Inicio',d:'El Panel: venta, utilidad y lo que necesita tu atención',k:'panel resumen hoy semana mes utilidad venta atencion',page:'dashboard',ir:()=>go('dashboard')},
+  {t:'Costos fijos y por pagar',d:'Renta, seguro social, Banamex y fondo de ahorro',k:'renta imss seguro social banamex fondo ahorro fijos pagar deuda',page:'dashboard',admin:true,ir:()=>dbIr('fijos')},
+  {t:'Ventas',d:'Cobrar en la caja registradora',k:'cobrar vender pos ticket cliente',page:'pos',ir:()=>go('pos')},
+  {t:'Órdenes',d:'Lo que está en preparación',k:'cocina kds comanda pedidos preparar',page:'ordenes',ir:()=>go('ordenes')},
+  {t:'Caja',d:'Apertura, corte, retiros y cambio de billetes',k:'corte efectivo apertura retiro cambio billetes arqueo cuadrar caja',page:'caja',ir:()=>go('caja')},
+  {t:'Cierre del día',d:'El corte de la cajera',k:'cierre corte noche cajera conteo',page:'cierre',ir:()=>go('cierre')},
+  {t:'Inventario: contar hoy',d:'El conteo del día',k:'conteo contar existencias stock captura',page:'inventario',ir:()=>{go('inventario');setInvMode('captura');}},
+  {t:'Inventario: comprar',d:'Orden de compra de la semana, sábado y reposición',k:'orden de compra surtido mandado sabado reponer compras urgentes vida util',page:'inventario',admin:true,ir:()=>{go('inventario');setInvMode('dashboard');}},
+  {t:'Inventario: cuadre',d:'Había, compré, vendí y tiré contra lo contado',k:'cuadre merma faltante sobrante diferencia contabilizar pendientes',page:'inventario',admin:true,ir:()=>{go('inventario');setInvMode('cuadre');}},
+  {t:'Inventario: control',d:'Cuándo pedir, compras por caja y fugas',k:'punto de reorden eoq fugas robo hormiga stock de seguridad minimos',page:'inventario',dueno:true,ir:()=>{go('inventario');setInvMode('control');}},
+  {t:'Inventario: histórico',d:'Existencias de los últimos días',k:'historico existencias conteos anteriores',page:'inventario',admin:true,ir:()=>{go('inventario');setInvMode('historial');}},
+  {t:'Inventario: productos',d:'Insumos, precios, unidades y mínimos',k:'insumos articulos precios unidades minimos alta baja',page:'inventario',admin:true,ir:()=>{go('inventario');setInvMode('admin');}},
+  {t:'Registrar merma',d:'Algo que se tiró o se echó a perder',k:'merma tire caduco echado a perder desperdicio',page:'inventario',ir:()=>abrirMermaModal()},
+  {t:'Compras y gastos',d:'Tickets, proveedores y lo que debes',k:'gastos tickets proveedores compras costco central abasto zorro renee factura',page:'gastos',ir:()=>goCompras()},
+  {t:'Subir ticket con foto',d:'Claude lee el ticket y lo registra',k:'subir ticket foto pdf factura leer',page:'gastos',ir:()=>{goCompras();setTimeout(()=>tkAbrir(),300);}},
+  {t:'Reportes: cierre de semana',d:'Todo lo de la semana pasada en una página',k:'semana cierre reporte semanal resumen lunes',page:'reportes',admin:true,ir:()=>dbIr('cierresem')},
+  {t:'Reportes: resumen',d:'Estado de resultados y lo más vendido',k:'estado de resultados pl p&l utilidad margen',page:'reportes',ir:()=>{go('reportes');setRpTab('resumen');}},
+  {t:'Reportes: crecimiento',d:'Ventas por día de la semana e ingresos contra gastos',k:'crecimiento dia de la semana upsell tendencia',page:'reportes',ir:()=>{go('reportes');setRpTab('crecer');}},
+  {t:'Reportes: productos',d:'Ventas por producto en Excel o PDF',k:'ventas por producto excel',page:'reportes',ir:()=>{go('reportes');setRpTab('prods');}},
+  {t:'Reportes: menú',d:'Qué deja cada producto',k:'menu ingenieria margen producto estrella',page:'reportes',ir:()=>{go('reportes');setRpTab('menu');}},
+  {t:'Reportes: salud de los datos',d:'Lo que ensucia los números',k:'salud datos errores revisar',page:'reportes',ir:()=>{go('reportes');setRpTab('salud');}},
+  {t:'Reportes: descargas',d:'PDF, CSV y WhatsApp por período',k:'descargar pdf csv excel whatsapp',page:'reportes',ir:()=>{go('reportes');setRpTab('descargas');}},
+  {t:'KPIs',d:'Indicadores contra su meta',k:'kpi indicadores metas food cost prime cost',page:'kpis',ir:()=>go('kpis')},
+  {t:'Nómina',d:'Sueldos, extras, deducciones y propinas',k:'nomina sueldos pago empleadas extras deducciones propinas prestamo',page:'nomina',ir:()=>go('nomina')},
+  {t:'Mi perfil',d:'Tus datos y tu contraseña',k:'perfil contrasena mis datos',page:'miperfil',ir:()=>go('miperfil')},
+  {t:'Reloj checador',d:'Entradas y salidas del personal',k:'reloj checador entrada salida asistencia turno',page:'reloj',ir:()=>go('reloj')},
+  {t:'Clientes y tarjetas de lealtad',d:'Sellos, premios y campañas',k:'clientes lealtad tarjeta sellos premios campana cumpleanos',page:'clientes',ir:()=>go('clientes')},
+  {t:'Vendedores',d:'Ranking de quién vende más',k:'vendedores ranking ventas por cajera',page:'vendedores',ir:()=>go('vendedores')},
+  {t:'Suscriptores',d:'Planes con pago recurrente',k:'suscriptores suscripcion plan mensual',page:'suscriptores',ir:()=>go('suscriptores')},
+  {t:'Historial de ventas',d:'Cada ticket cobrado',k:'historial tickets anular venta buscar ticket',page:'historial',ir:()=>go('historial')},
+  {t:'Recetas y costeo',d:'Lo que lleva cada producto y cuánto cuesta',k:'recetas costeo guiado food cost porcion gramaje',page:'recetas',ir:()=>go('recetas')},
+  {t:'Configuración',d:'Impresora, metas, lealtad y más',k:'config configuracion impresora bluetooth comandera metas',page:'config',ir:()=>go('config')},
+  {t:'Ajustes',d:'Productos del menú, precios y respaldo',k:'ajustes productos menu precios respaldo bitacora',page:'ajustes',ir:()=>go('ajustes')},
+  {t:'Descargar: reporte de inventario',d:'PDF del cuadre de la semana pasada',k:'pdf reporte inventario cuadre descargar',page:'inventario',dueno:true,ir:()=>cuadrePDF()},
+  {t:'Descargar: cierre de semana',d:'PDF de la semana pasada por secciones',k:'pdf cierre semana descargar reporte semanal',page:'reportes',dueno:true,ir:()=>cierreSemanaPDF()},
+  {t:'Descargar: orden de compra',d:'Lista para imprimir e ir al mercado',k:'pdf orden de compra imprimir mercado lista',page:'inventario',dueno:true,ir:()=>ordenCompraPDF()},
+  {t:'Descargar: hoja de compras',d:'Lo que está bajo, para imprimir',k:'hoja de compras imprimir pdf',page:'inventario',admin:true,ir:()=>hojaComprasPDF()},
+];
+const DIAS_SEM_BUSCA=['domingo','lunes','martes','miercoles','jueves','viernes','sabado'];
+function buscaPuede(x){
+  if(x.dueno&&SESSION?.tipo!=='admin') return false;
+  if(x.admin&&!esAdminOGerente()) return false;
+  return canAccess(x.page);
+}
+function buscaResultados(q){
+  const n=bnorm(q).trim(); if(!n) return [];
+  const toks=n.split(/\s+/).filter(Boolean);
+  // Por el inicio de cada palabra: "ana" encuentra a Ana, no "semana"
+  const pega=txt=>{ const ws=bnorm(txt).split(/[^a-z0-9ñ\/]+/).filter(Boolean); return toks.every(t=>ws.some(w=>w.startsWith(t))); };
+  const out=[];
+  // Pantallas y acciones
+  BUSCA_SITIOS.filter(buscaPuede).forEach(x=>{
+    if(!pega(x.t+' '+x.k+' '+x.d)) return;
+    out.push({g:'Pantallas y acciones',t:x.t,d:x.d,ir:x.ir,p:bnorm(x.t).startsWith(toks[0])?3:2});
+  });
+  const admin=esAdminOGerente();
+  // Insumos: se contesta aquí mismo cuánto hay y cuánto cuesta
+  if(canAccess('inventario')) D.inventario.filter(i=>pega(i.nombre)).slice(0,8).forEach(i=>{
+    const hay=invStockHoy(i.id)??i.qty??0, up=normUnit(i.unit||'');
+    const pre=admin&&i.precio>0?` · ${fmt(up==='g'||up==='ml'?i.precio*1000:i.precio)} por ${up==='g'?'kg':up==='ml'?'L':(i.unit||'pz')}`:'';
+    out.push({g:'Insumos',t:i.nombre,d:`Hay ${cantTxt(hay,i.unit)}${pre}`,ir:()=>{go('inventario');setInvMode(admin?'admin':'captura');},p:1});
+  });
+  // Productos del menú
+  D.productos.filter(p=>p.activo!==false&&pega(p.nombre)).slice(0,6).forEach(p=>{
+    const fc=admin?(()=>{try{return foodCostProducto(p.id);}catch(e){return null;}})():null;
+    const costo=fc&&fc.costo>0?` · cuesta ${fmt(fc.costo)} hacerlo`:'';
+    out.push({g:'Productos del menú',t:p.nombre,d:`Precio ${fmt(p.precio||0)}${costo}`,
+      ir:admin&&canAccess('recetas')?()=>{go('recetas');setTimeout(()=>abrirCosteo(p.id),250);}:()=>go('pos'),p:1});
+  });
+  // Gastos de los últimos 90 días: proveedor, ticket o lo que se compró
+  if(admin&&canAccess('gastos')){
+    const desde=addDiasISO(today(),-90);
+    D.gastos.filter(g=>(g.fecha||'')>=desde&&pega([g.prov,g.ticket,g.notas,g.cat,...(g.partidas||[]).map(p=>p.c)].join(' ')))
+      .sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||'')).slice(0,6).forEach(g=>{
+        out.push({g:'Gastos',t:`${g.prov||g.cat||'Gasto'} · ${fmt(g.monto||0)}`,d:`${fmtFecha(llegadaDe(g))}${g.ticket?` · ticket ${g.ticket}`:''}${g.pendientePago?' · por pagar':''}`,ir:()=>goCompras(),p:1});
+      });
+  }
+  // Clientes con tarjeta
+  if(canAccess('clientes')) (D.lealtad||[]).filter(c=>pega([c.nombre,c.codigo,c.tel].join(' '))).slice(0,5).forEach(c=>{
+    out.push({g:'Clientes',t:c.nombre||c.codigo,d:`${c.sellos||0} sellos${(c.premios||0)>0?` · ${c.premios} premio${c.premios===1?'':'s'} sin canjear`:''}`,ir:()=>go('clientes'),p:1});
+  });
+  // Un día: "martes", "ayer", "hoy" o una fecha 25/11
+  if(admin){
+    let f=null; const td=today();
+    if(toks.includes('hoy')) f=td;
+    else if(toks.includes('ayer')) f=addDiasISO(td,-1);
+    else { const di=DIAS_SEM_BUSCA.findIndex(d=>toks.includes(d));
+      if(di>=0){ f=td; for(let k=0;k<7;k++){ if(new Date(f+'T12:00:00').getDay()===di) break; f=addDiasISO(f,-1); } }
+      const m=n.match(/\b(\d{1,2})\/(\d{1,2})\b/);
+      if(m){ const y=td.slice(0,4); f=`${y}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`; } }
+    if(f){
+      const vs=D.ventas.filter(v=>!v.anulada&&v.fecha===f), tot=r2(vs.reduce((s,v)=>s+v.total,0));
+      const corte=D.cortes.find(c=>c.fecha===f);
+      out.push({g:'Días',t:`${DIAS_SEM_BUSCA[new Date(f+'T12:00:00').getDay()].replace('miercoles','miércoles').replace('sabado','sábado')} ${fmtFecha(f)}`,
+        d:`Venta ${fmt(tot)} en ${vs.length} ticket${vs.length===1?'':'s'} · ${corte?`corte hecho${corte.diferencia?`, diferencia ${fmt(corte.diferencia)}`:''}`:'sin corte'}`,ir:()=>go('historial'),p:2});
+    }
+  }
+  return out.sort((a,b)=>b.p-a.p);
+}
+let _buscaRes=[];
+window.abrirBuscador=()=>{
+  if(!SESSION) return;
+  $('busca-modal').style.display='flex';
+  const i=$('busca-q'); i.value=''; renderBuscador(); setTimeout(()=>i.focus(),50);
+};
+window.cerrarBuscador=()=>{ $('busca-modal').style.display='none'; };
+window.renderBuscador=()=>{
+  const q=$('busca-q')?.value||'', el=$('busca-res'); if(!el) return;
+  _buscaRes=buscaResultados(q);
+  if(!q.trim()){ el.innerHTML='<p style="font-size:12.5px;color:var(--text3);padding:6px 2px;">Escribe lo que buscas: una pantalla (cuadre, nómina, corte), un insumo (fresa), un producto (panini), un proveedor (Costco), un cliente o un día (martes, ayer, 25/11).</p>'; return; }
+  if(!_buscaRes.length){ el.innerHTML='<p style="font-size:12.5px;color:var(--text3);padding:6px 2px;">No encontré nada con eso.</p>'; return; }
+  let g='', h='';
+  _buscaRes.slice(0,24).forEach((r,ix)=>{
+    if(r.g!==g){ g=r.g; h+=`<div style="font-size:11.5px;font-weight:700;color:var(--text3);margin:10px 2px 4px;">${esc(g)}</div>`; }
+    h+=`<button class="busca-item" onclick="buscaIr(${ix})"><span style="font-size:13.5px;font-weight:600;">${esc(r.t)}</span><span style="font-size:11.5px;color:var(--text3);">${esc(r.d)}</span></button>`;
+  });
+  el.innerHTML=h;
+};
+window.buscaIr=ix=>{ const r=_buscaRes[ix]; if(!r) return; cerrarBuscador(); try{ r.ir(); }catch(e){ console.warn('buscador:',e); } };
+document.addEventListener('keydown',e=>{
+  const enCampo=/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'');
+  if((e.key==='k'||e.key==='K')&&(e.metaKey||e.ctrlKey)){ e.preventDefault(); abrirBuscador(); return; }
+  if(e.key==='/'&&!enCampo&&SESSION){ e.preventDefault(); abrirBuscador(); return; }
+  if(e.key==='Escape'&&$('busca-modal')?.style.display==='flex') cerrarBuscador();
+  if(e.key==='Enter'&&document.activeElement?.id==='busca-q'&&_buscaRes.length){ e.preventDefault(); buscaIr(0); }
+});
+// ══ VIDA ÚTIL MEDIDA (v16.01 · 26-nov) ══
+// En el proyecto de IO salió que la vida útil es el dato que más mueve
+// el ahorro (un día de más o de menos lo lleva de 2% a 14%), y estaba
+// estimado. Ahora se mide: cada merma registrada como "caducado" guarda
+// cuántos días de venta aguantó desde que llegó la última compra. Con
+// 3 registros o más, manda la mediana de lo medido sobre la tabla por
+// nombre. Lo que Iván fijó a mano sigue mandando sobre todo.
+let _vidaMemo=null;
+function vidasMedidas(){
+  const llave=(D.kpiCaptura||[]).length+'|'+today();
+  if(_vidaMemo&&_vidaMemo.llave===llave) return _vidaMemo.m;
+  const desde=addDiasISO(today(),-120), por={};
+  for(const k of (D.kpiCaptura||[])){
+    if(k.tipo!=='merma'||k.motivo!=='caducado'||!(k.diasDesdeCompra>0)||!k.fecha||k.fecha<desde) continue;
+    (por[k.insumoId]??=[]).push(k.diasDesdeCompra);
+  }
+  const m={};
+  for(const [id,arr] of Object.entries(por)){
+    if(arr.length<3) { m[id]={n:arr.length,dias:null}; continue; }
+    const o=[...arr].sort((a,b)=>a-b); m[id]={n:arr.length,dias:o[Math.floor((o.length-1)/2)]};
+  }
+  _vidaMemo={llave,m}; return m;
+}
+function vidaFuente(inv){
+  if(!inv) return null;
+  if(inv.vidaUtil!=null&&inv.vidaUtil!=='') return 'a mano';
+  if(vidasMedidas()[inv.id]?.dias) return 'medida';
+  return 'estimada';
+}
 function vidaUtil(inv){
   if(!inv) return null;
   if(inv.vidaUtil!=null&&inv.vidaUtil!=='') { const v=Number(inv.vidaUtil); return v>0?v:null; }
+  const med=vidasMedidas()[inv.id]?.dias; if(med) return med<5?med:null;
   const n=normInvNombre(inv.nombre||'');
   for(const [k,v] of VIDA_UTIL_NOMBRE) if(n.includes(normInvNombre(k))) return v;
   return null;   // no caduca dentro de la semana
@@ -17754,15 +17937,18 @@ const porDiaRepo=S=>{const m={}; S.filas.filter(f=>f.reponer).forEach(f=>(m[f.re
 window.surtidoVida=async id=>{
   const inv=D.inventario.find(i=>String(i.id)===String(id)); if(!inv) return;
   const act=vidaUtil(inv);
-  const r=prompt(`${inv.nombre}\n¿Cuántos días se puede usar desde que llega el lunes?\n(1 a 4: se parte en sábado + reposición · vacío o 0: dura toda la semana)`,act??'');
+  const med=vidasMedidas()[inv.id];
+  const medTxt=med?.dias?`\nMedido con ${med.n} mermas de "caducado": ${med.dias} días. Borra el número para usar lo medido.`:med?.n?`\nVan ${med.n} de 3 mermas de "caducado" para medirlo.`:'';
+  const r=prompt(`${inv.nombre}\n¿Cuántos días se puede usar desde que llega el lunes?\n(1 a 4: se parte en sábado y reposición · 0: dura toda la semana · vacío: lo medido o lo estimado)${medTxt}`,inv.vidaUtil!=null&&inv.vidaUtil!==''?inv.vidaUtil:'');
   if(r==null) return;
-  const v=parseInt(String(r).trim(),10);
-  const upd={...inv,vidaUtil:v>0?v:0};
+  const t=String(r).trim(), v=parseInt(t,10);
+  const upd={...inv,vidaUtil:t===''?null:(v>0?v:0)};
   await fsSet('inventario',upd);
   const ix=D.inventario.findIndex(i=>i.id===inv.id); if(ix>=0) D.inventario[ix]=upd;
   _surtidoMemo=null;
-  logAudit('vida_util',{insumo:inv.nombre,dias:upd.vidaUtil||'toda la semana'});
-  toast(`${inv.nombre}: ${upd.vidaUtil?`dura ${upd.vidaUtil} días`:'dura toda la semana'}`,2500);
+  logAudit('vida_util',{insumo:inv.nombre,dias:upd.vidaUtil==null?'medida o estimada':(upd.vidaUtil||'toda la semana')});
+  const nv=vidaUtil(upd);
+  toast(`${inv.nombre}: ${nv?`dura ${nv} días`:'dura toda la semana'} (${vidaFuente(upd)})`,2800);
   renderInv();
 };
 window.surtidoCopiar=async()=>{
@@ -18351,7 +18537,7 @@ function renderSurtidoCard(){
   if(!S.filas.length&&!S.revisar.length) return '';
   const etq={conteo:'conteo',receta:'receta',tickets:'tickets'};
   const provs={}; S.filas.forEach(f=>(provs[f.prov]??=[]).push(f));
-  const vidaBtn=f=>(CTRL_PERECE.has(f.inv.catOf)||f.vida)?` <button class="btn bs bxs" style="padding:1px 6px;font-size:10px;" title="Días que dura desde el lunes" onclick="surtidoVida(${JSON.stringify(String(f.inv.id)).replace(/"/g,'&quot;')})">${f.vida?`dura ${f.vida} d`:'dura la semana'}</button>`:'';
+  const vidaBtn=f=>(CTRL_PERECE.has(f.inv.catOf)||f.vida)?` <button class="btn bs bxs" style="padding:1px 6px;font-size:10px;" title="Días que dura desde el lunes (${vidaFuente(f.inv)})" onclick="surtidoVida(${JSON.stringify(String(f.inv.id)).replace(/"/g,'&quot;')})">${f.vida?`dura ${f.vida} d`:'dura la semana'}${vidaFuente(f.inv)==='medida'?' · medido':''}</button>`:'';
   const filas=Object.entries(provs).map(([prov,arr])=>`<tr><td colspan="9" style="background:var(--surface2);font-weight:700;font-size:12px;">${esc(prov)} <span style="font-weight:400;color:var(--text3);">· ≈ ${fmt(r2(arr.reduce((a,f)=>a+(f.costo||0),0)))} el sábado</span></td></tr>`+
     arr.map(f=>`<tr><td>${esc(f.inv.nombre)}${vidaBtn(f)}</td>
       <td class="mono" style="text-align:right;">${enCompra(f,f.sem)} <span style="font-size:9.5px;color:var(--text3);">${etq[f.base]||''}</span></td>
@@ -20880,10 +21066,17 @@ window.guardarMerma=async()=>{
   if(capHoy) await fsSet('invDiario',{...capHoy,qty:nuevoQty,ts:Date.now(),
     diferencia:capHoy.esperado!=null?r2(nuevoQty-capHoy.esperado):capHoy.diferencia});
   // 3) Registrar merma con costo (alimenta el KPI de mermas)
+  // v16.01: si caducó, cuántos días de venta aguantó desde la última
+  // compra (sin contar el día que se tira). Así se mide la vida útil.
+  let vida={};
+  if(motivo==='caducado'){ try{
+    const lleg=(indiceCompras()[inv.id]||[]).map(c=>c.f).filter(f=>f&&f<td).sort().pop();
+    if(lleg){ const dd=diasOperacionEntre(lleg,addDiasISO(td,-1)); if(dd>0&&dd<=20) vida={diasDesdeCompra:dd,llegada:lleg}; }
+  }catch(e){} }
   await fsSet('kpiCaptura',{
     id:Date.now(),fecha:td,tipo:'merma',
     valor:costo, cantidad:qty, unidad:inv.unidadOf||inv.unit||'',
-    insumoId:inv.id, insumoNombre:inv.nombre, motivo, notas,
+    insumoId:inv.id, insumoNombre:inv.nombre, motivo, notas, ...vida,
     capturadoPor:SESSION?.id||0, capturadoPorNombre:SESSION?.nombre||'—', ts:Date.now()
   });
   $('merma-modal').style.display='none';
