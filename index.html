@@ -2369,6 +2369,7 @@ nav{padding-top:env(safe-area-inset-top);}
   <!-- Pestañas: la página había crecido a 10 tarjetas apiladas y encontrar
        un número era puro scroll. Las 4 cifras de arriba se quedan fijas. -->
   <div class="rp-tabs" id="rp-tabs">
+    <button class="rp-tab-btn" data-rt="semana" onclick="setRpTab('semana')"><svg class="ic"><use href="#i-calendar"/></svg> Semana</button>
     <button class="rp-tab-btn activa" data-rt="resumen" onclick="setRpTab('resumen')"><svg class="ic"><use href="#i-chart"/></svg> Resumen</button>
     <button class="rp-tab-btn" data-rt="crecer" onclick="setRpTab('crecer')"><svg class="ic"><use href="#i-trend"/></svg> Crecimiento</button>
     <button class="rp-tab-btn" data-rt="prods" onclick="setRpTab('prods')"><svg class="ic"><use href="#i-basket"/></svg> Productos</button>
@@ -2376,6 +2377,8 @@ nav{padding-top:env(safe-area-inset-top);}
     <button class="rp-tab-btn" data-rt="salud" onclick="setRpTab('salud')"><svg class="ic"><use href="#i-heart"/></svg> Salud</button>
     <button class="rp-tab-btn" data-rt="descargas" onclick="setRpTab('descargas')"><svg class="ic"><use href="#i-download"/></svg> Descargas</button>
   </div>
+  <!-- Cierre de la semana pasada: un solo reporte por secciones (v16.00) -->
+  <div class="rp-panel" data-rt="semana" style="display:none;"><div id="rp-semana"></div></div>
   <div class="rp-panel" data-rt="resumen">
   <!-- Finanzas de cocina: costo de insumos y margen bruto del período -->
   <div class="g4" style="margin-bottom:10px;" id="rp-fin2"></div>
@@ -17976,7 +17979,7 @@ function consumoRecetaPorDia(desde,hasta){
       const rec=D.recetas.find(r=>r.prodId===rid);
       if(!rec||!(rec.ings||[]).length){
         const nom=D.productos.find(p=>p.id===item.id)?.nombre||item.nombre||String(item.id);
-        const s=(sinReceta[nom]??={n:0,pesos:0}); s.n+=n; s.pesos=r2(s.pesos+(Number(item.precio)||0)*n);
+        const s=(sinReceta[nom]??={n:0,pesos:0,id:item.id}); s.n+=n; s.pesos=r2(s.pesos+(Number(item.precio)||0)*n);
         continue;
       }
       const ings=rid!==item.id?[...rec.ings]:[...rec.ings,...ingsDeToppings(item.id,item.prep).ings];
@@ -18048,13 +18051,14 @@ function cuadreInventario(per){
   let compraTot=0, compraLigada=0; const sinArticulo={};
   for(const g of D.gastos){
     const fl=llegadaDe(g); if(!fl||fl<desde||fl>hasta) continue;
-    for(const pt of (g.partidas||[])){
-      const imp=Number(pt.i)||0, nom=pt.art||pt.c; if(!nom) continue;
+    (g.partidas||[]).forEach((pt,k)=>{
+      // "No es inventario" (gas, servicio, propina…): fuera de la cuenta
+      const imp=Number(pt.i)||0, nom=pt.art||pt.c; if(!nom||pt.noInv) return;
       compraTot+=imp;
-      const k=normInvNombre(nom);
-      if(invs.find(z=>z.k===k)||(!pt.art&&invs.find(z=>mismoInsumo(k,z.i.nombre)))) compraLigada+=imp;
-      else { const s=(sinArticulo[pt.c||nom]??={pesos:0,veces:0}); s.pesos=r2(s.pesos+imp); s.veces++; }
-    }
+      const kk=normInvNombre(nom);
+      if(invs.find(z=>z.k===kk)||(!pt.art&&invs.find(z=>mismoInsumo(kk,z.i.nombre)))) compraLigada+=imp;
+      else { const s=(sinArticulo[pt.c||nom]??={pesos:0,veces:0,refs:[]}); s.pesos=r2(s.pesos+imp); s.veces++; s.refs.push({gid:g.id,k}); }
+    });
   }
   const conMov=filas.length+imposibles.length+sinConteo.length;
   const cobertura={
@@ -18137,32 +18141,143 @@ function renderInvCuadre(){
     :'<p style="font-size:12px;color:var(--text3);">Todavía no hay dos conteos del mismo artículo en este período.</p>'}
   </div>
 
-  <div class="card" style="margin-bottom:12px;">
-    <div class="ct">4. Lo que falta para que todo cuadre</div>
-    <div class="g2" style="gap:14px;">
-      <div>
-        <div style="font-size:12px;font-weight:700;margin:4px 0;">Se vendió sin receta (${C.sinReceta.length})</div>
-        <div style="font-size:11px;color:var(--text3);margin-bottom:4px;">Estas ventas no descuentan nada del inventario.</div>
-        ${lista(C.sinReceta.slice(0,10),s=>`<div class="sr" style="font-size:12px;"><span>${esc(s.nom)}</span><span class="mono">${s.n} pz</span></div>`,'Todo lo vendido tiene receta.')}
-        ${C.sinReceta.length?`<button class="btn bs bsm" style="margin-top:6px;" onclick="go('recetas')">Ir a Recetas</button>`:''}
-        <div style="font-size:12px;font-weight:700;margin:12px 0 4px;">Artículos sin contar en el período (${C.sinConteo.length})</div>
-        <div style="font-size:11px;color:var(--text3);margin-bottom:4px;">Se usaron o se compraron, pero no tienen dos conteos para cuadrarlos.</div>
-        ${lista(C.sinConteo.slice(0,12),i=>`<div style="font-size:12px;padding:2px 0;">${esc(i.nombre)}</div>`,'Todos se contaron.')}
-      </div>
-      <div>
-        <div style="font-size:12px;font-weight:700;margin:4px 0;">Compras que no entran a ningún artículo (${C.sinArticulo.length})</div>
-        <div style="font-size:11px;color:var(--text3);margin-bottom:4px;">Partidas de tickets que no se ligaron al inventario. Si son insumos, vincúlalas en Compras.</div>
-        ${lista(C.sinArticulo.slice(0,10),s=>`<div class="sr" style="font-size:12px;"><span>${esc(s.nom)}</span><span class="mono">${fmt(s.pesos)}</span></div>`,'Todas las compras entraron al inventario.')}
-        <div style="font-size:12px;font-weight:700;margin:12px 0 4px;">Insumos sin precio (${C.sinPrecio.length})</div>
-        <div style="font-size:11px;color:var(--text3);margin-bottom:4px;">Se mueven, pero no se pueden valuar en pesos.</div>
-        ${lista(C.sinPrecio.slice(0,10),i=>`<div style="font-size:12px;padding:2px 0;">${esc(i.nombre)}</div>`,'Todos tienen precio.')}
-        ${C.imposibles.length?`<div style="font-size:12px;font-weight:700;margin:12px 0 4px;color:var(--goldd);">Cifras imposibles, revisa cómo se contaron (${C.imposibles.length})</div>
-        ${C.imposibles.map(f=>`<div class="sr" style="font-size:12px;"><span>${esc(f.inv.nombre)}</span><span class="mono">conté ${cantTxt(f.fin,f.inv.unit)}, debería ${cantTxt(f.deberia,f.inv.unit)}</span></div>`).join('')}`:''}
-      </div>
-    </div>
-  </div>
+  ${renderCuadrePendientes(C)}
   ${renderMermaCard()}`;
 }
+// ── 4. Completar el cuadre (v16.00 · 26-nov) ──────────────────────
+// Cada pendiente se arregla en su renglón, sin salir a otra pantalla
+// (lo mismo que hizo funcionar el Costeo guiado): ligar una compra a su
+// artículo, marcarla como "no es inventario", poner el precio de un
+// insumo, contar lo que no se contó y hacer la receta que falta.
+// Ordenado por cuánto dinero mueve cada cosa.
+function cuadreAdivinaArticulo(nombre){
+  const k=normInvNombre(nombre);
+  const exacto=D.inventario.find(i=>mismoInsumo(k,i.nombre)); if(exacto) return exacto.id;
+  const tok=new Set(k.split(/\s+/).filter(t=>t.length>2));
+  let mejor=null, pts=0;
+  for(const i of D.inventario){
+    const n=normInvNombre(i.nombre).split(/\s+/).filter(t=>tok.has(t)).length;
+    if(n>pts){pts=n;mejor=i;}
+  }
+  return mejor?.id??null;
+}
+const cuadreUnidadPrecio=inv=>{const u=normUnit(inv.unit||'');return u==='g'?{u:'kg',f:1000}:u==='ml'?{u:'L',f:1000}:{u:inv.unit||'pz',f:1};};
+function renderCuadrePendientes(C){
+  const opts=[...D.inventario].sort((a,b)=>a.nombre.localeCompare(b.nombre));
+  const total=C.sinArticulo.length+C.sinReceta.length+C.sinPrecio.length+C.sinConteo.length+C.imposibles.length;
+  const dinero=r2(C.sinArticulo.reduce((s,x)=>s+x.pesos,0)+C.sinReceta.reduce((s,x)=>s+x.pesos,0));
+  const sub=(t,n,desc)=>`<div style="margin:14px 0 6px;"><div style="font-size:13px;font-weight:700;">${t} <span style="color:var(--text3);font-weight:500;">(${n})</span></div><div style="font-size:11.5px;color:var(--text3);">${desc}</div></div>`;
+  const fila=(izq,der)=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--border);">${izq}<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">${der}</div></div>`;
+  const nombre=(t,d)=>`<div style="min-width:0;flex:1 1 220px;"><div style="font-size:13px;font-weight:600;">${t}</div>${d?`<div style="font-size:11px;color:var(--text3);">${d}</div>`:''}</div>`;
+  if(!total) return `<div class="card" style="margin-bottom:12px;"><div class="ct">4. Completar el cuadre</div>
+    <p style="font-size:12.5px;color:var(--text2);">No hay pendientes: todo lo vendido tiene receta, todas las compras entraron al inventario, todo tiene precio y se contó.</p></div>`;
+  let h=`<div class="card" style="margin-bottom:12px;border:2px solid var(--accent);">
+    <div class="sh"><span class="ct" style="margin-bottom:0;">4. Completar el cuadre</span>
+      <span style="font-size:12px;color:var(--text3);">${total} pendiente${total===1?'':'s'}${dinero>0?` · mueven ${fmt(dinero)}`:''}</span></div>
+    <p style="font-size:11.5px;color:var(--text3);margin:4px 0 0;">Mientras esto no esté completo, la diferencia sin explicar mezcla lo que de verdad falta con datos que no se registraron. Cada renglón se arregla aquí mismo.</p>`;
+  if(C.sinArticulo.length){
+    h+=sub('Compras que no entraron al inventario',C.sinArticulo.length,'Liga cada partida a su artículo: entra al inventario en la fecha en que llegó y el cuadre la cuenta. Si no es un insumo (gas, servicio, propina), márcala como "No es inventario".');
+    C.sinArticulo.forEach((x,i)=>{
+      const g=cuadreAdivinaArticulo(x.nom);
+      h+=fila(nombre(esc(x.nom),`${fmt(x.pesos)} en ${x.veces} ticket${x.veces===1?'':'s'}`),
+        `<select id="cq-art-${i}" style="width:auto;max-width:220px;padding:5px 8px;font-size:12px;"><option value="">Elige el artículo</option>${opts.map(o=>`<option value="${o.id}"${o.id===g?' selected':''}>${esc(o.nombre)}</option>`).join('')}</select>
+         <button class="btn bp bsm" onclick="cuadreLigar(${i})">Ligar</button>
+         <button class="btn bs bsm" onclick="cuadreNoInv(${i})">No es inventario</button>`);
+    });
+  }
+  if(C.sinReceta.length){
+    h+=sub('Se vendió sin receta',C.sinReceta.length,'Estas ventas no descuentan nada del inventario. La receta se hace en el mismo editor del Costeo guiado.');
+    C.sinReceta.forEach(x=>{
+      h+=fila(nombre(esc(x.nom),`${x.n} pz vendidas${x.pesos?` · ${fmt(x.pesos)}`:''}`),
+        x.id!=null&&D.productos.some(p=>p.id===x.id)?`<button class="btn bp bsm" onclick="abrirCosteo(${Number(x.id)})">Hacer receta</button>`:`<button class="btn bs bsm" onclick="go('recetas')">Ir a Recetas</button>`);
+    });
+  }
+  if(C.sinPrecio.length){
+    h+=sub('Insumos sin precio',C.sinPrecio.length,'Escribe lo que cuesta. Sin precio no se puede valuar en pesos ni costear las recetas que lo usan.');
+    C.sinPrecio.forEach(inv=>{
+      const up=cuadreUnidadPrecio(inv);
+      h+=fila(nombre(esc(inv.nombre),`se lleva en ${esc(inv.unit||'pz')}`),
+        `<span style="font-size:12px;color:var(--text3);">$</span><input id="cq-pre-${inv.id}" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0.00" style="width:90px;padding:5px 8px;font-size:12px;">
+         <span style="font-size:12px;color:var(--text3);">por ${esc(up.u)}</span>
+         <button class="btn bp bsm" onclick="cuadrePrecio(${JSON.stringify(String(inv.id)).replace(/"/g,'&quot;')})">Guardar</button>`);
+    });
+  }
+  if(C.sinConteo.length){
+    h+=sub('Artículos sin contar',C.sinConteo.length,'Se usaron o se compraron, pero no tienen dos conteos en el período. Cuéntalos hoy y desde ahí ya cuadran.');
+    C.sinConteo.forEach(inv=>{
+      const u=inv.unidadOf||inv.unit||'pz';
+      h+=fila(nombre(esc(inv.nombre),`hay en sistema: ${cantTxt(inv.qty||0,inv.unit)}`),
+        `<input id="cq-cnt-${inv.id}" type="number" inputmode="decimal" step="any" min="0" placeholder="Conté" style="width:90px;padding:5px 8px;font-size:12px;">
+         <span style="font-size:12px;color:var(--text3);">${esc(u)}</span>
+         <button class="btn bp bsm" onclick="cuadreContar(${JSON.stringify(String(inv.id)).replace(/"/g,'&quot;')})">Guardar conteo</button>`);
+    });
+  }
+  if(C.imposibles.length){
+    h+=sub('Cifras imposibles',C.imposibles.length,'La diferencia es de miles de pesos en un solo artículo: casi siempre es un conteo en gramos escrito como kilos, o al revés. Revisa el conteo en el Histórico.');
+    C.imposibles.forEach(f=>{
+      h+=fila(nombre(esc(f.inv.nombre),`contó ${cantTxt(f.fin,f.inv.unit)} el ${fmtFecha(f.b)}, debía haber ${cantTxt(f.deberia,f.inv.unit)}`),
+        `<button class="btn bs bsm" onclick="setInvMode('historial')">Ver en el Histórico</button>`);
+    });
+  }
+  return h+'</div>';
+}
+const cuadreRefrescar=()=>{ _cuadreMemo=null; _surtidoMemo=null; renderInv(); };
+window.cuadreLigar=async i=>{
+  const C=cuadreInventario(CUADRE_PER), x=C.sinArticulo[i]; if(!x) return;
+  const inv=D.inventario.find(o=>String(o.id)===String($('cq-art-'+i)?.value||''));
+  if(!inv){toast('Elige el artículo',2400,'warn');return;}
+  if(!confirm(`Ligar "${x.nom}" (${x.veces} ticket${x.veces===1?'':'s'}, ${fmt(x.pesos)}) a ${inv.nombre}?\n\nLo comprado entra al inventario en la fecha en que llegó.`)) return;
+  let entro=0, sinUnidad=0;
+  for(const ref of x.refs){
+    const g=D.gastos.find(o=>o.id===ref.gid); if(!g) continue;
+    const partidas=(g.partidas||[]).map(p=>({...p})); const pt=partidas[ref.k]; if(!pt) continue;
+    pt.art=inv.nombre;
+    const qi=qtyToInvUnit(pt.q,pt.u,inv.unit);
+    if(qi!=null&&qi>0){
+      if(!(inv.precio>0)&&Number(pt.i)>0){ inv.precio=Math.round(Number(pt.i)/qi*10000)/10000; await fsSet('inventario',inv); }
+      // La llave (ticket + renglón) hace que nunca entre dos veces
+      const via=await entrarMercancia(inv,qi,llegadaDe(g),`${g.ticket||g.id}:${ref.k}`,false);
+      pt.entro=via==='ya'?(pt.entro||'stock'):via; if(via!=='ya') entro++;
+    } else sinUnidad++;
+    const upd={...g,partidas}; await fsSet('gastos',upd);
+    const ix=D.gastos.findIndex(o=>o.id===g.id); if(ix>=0) D.gastos[ix]=upd;
+  }
+  logAudit('cuadre_ligar_compra',{partida:x.nom,articulo:inv.nombre,tickets:x.refs.length,pesos:x.pesos,entro,sinUnidad});
+  toast(`${x.nom} quedó ligado a ${inv.nombre}${sinUnidad?` · ${sinUnidad} sin unidad convertible: revisa la cantidad`:''}`,4500,sinUnidad?'warn':'');
+  cuadreRefrescar();
+};
+window.cuadreNoInv=async i=>{
+  const C=cuadreInventario(CUADRE_PER), x=C.sinArticulo[i]; if(!x) return;
+  if(!confirm(`"${x.nom}" no es un insumo del inventario?\n\nSe queda en Gastos, solo sale de esta cuenta.`)) return;
+  for(const ref of x.refs){
+    const g=D.gastos.find(o=>o.id===ref.gid); if(!g) continue;
+    const partidas=(g.partidas||[]).map((p,k)=>k===ref.k?{...p,noInv:true}:p);
+    const upd={...g,partidas}; await fsSet('gastos',upd);
+    const ix=D.gastos.findIndex(o=>o.id===g.id); if(ix>=0) D.gastos[ix]=upd;
+  }
+  logAudit('cuadre_no_inventario',{partida:x.nom,tickets:x.refs.length,pesos:x.pesos});
+  toast(`${x.nom}: fuera de la cuenta del inventario`,3000);
+  cuadreRefrescar();
+};
+window.cuadrePrecio=async id=>{
+  const inv=D.inventario.find(o=>String(o.id)===String(id)); if(!inv) return;
+  const v=parseFloat($('cq-pre-'+id)?.value);
+  if(!(v>0)){toast('Escribe el precio',2400,'warn');return;}
+  const up=cuadreUnidadPrecio(inv);
+  const upd={...inv,precio:Math.round(v/up.f*10000)/10000};
+  await fsSet('inventario',upd);
+  const ix=D.inventario.findIndex(o=>o.id===inv.id); if(ix>=0) D.inventario[ix]=upd;
+  logAudit('costo_insumo',{insumo:inv.nombre,precio:`${v} por ${up.u}`,origen:'cuadre'});
+  toast(`${inv.nombre}: ${fmt(v)} por ${up.u}`,3000);
+  cuadreRefrescar();
+};
+window.cuadreContar=async id=>{
+  const inv=D.inventario.find(o=>String(o.id)===String(id)); if(!inv) return;
+  const raw=$('cq-cnt-'+id)?.value;
+  if(raw===''||raw==null||isNaN(parseFloat(raw))){toast('Escribe cuánto contaste',2400,'warn');return;}
+  await invGuardarCantidad(inv.id,raw);
+  cuadreRefrescar();
+};
 // ── Reporte de inventario en PDF: un solo documento, por secciones,
 // sin emoji ni símbolos que la letra del PDF no sabe dibujar.
 window.cuadrePDF=()=>{
@@ -21567,6 +21682,7 @@ function dbRango(){
 }
 function renderDashboard(){
   try{renderFijosPanel();}catch(e){console.warn('fijos:',e);}
+  cierreSemanaAviso();
   renderEventosAtencion();
   renderDbPeriodo();
   try{renderDbHoy();}catch(e){console.warn('hoy:',e);}
@@ -22595,6 +22711,12 @@ function atencionDueno(){
     const fu=Object.values(porArt).filter(a=>a.n>=3&&a.falta>=Math.ceil(a.n*0.6)&&a.pesos<=-50).sort((a,b)=>a.pesos-b.pesos).slice(0,2);
     if(fu.length) out.push({sev:1,txt:`Fuga esta semana: ${fu.map(a=>a.inv.nombre).join(' y ')}`,det:fu.map(a=>`faltó ${a.falta} de ${a.n} conteos · ${fmt(Math.abs(r2(a.pesos)))}`).join(' · '),ir:'inventario'});
   }catch(e){}
+  // v16.00: lunes a miércoles, el cierre de la semana pasada a un toque
+  try{ const dw=new Date(td+'T12:00:00').getDay();
+    if(dw>=1&&dw<=3){ const S=cierreSemanaDatos(), dif=r2(S.presupuesto-S.mandado);
+      out.push({sev:2,txt:`Cierre de la semana pasada: venta ${fmt(S.U.ing)}, utilidad ${fmt(S.U.util)}`,
+        det:`Mandado: ${dif>=0?'sobró':'te pasaste por'} ${fmt(Math.abs(dif))} · toca para ver el reporte completo`,ir:'cierresem'}); }
+  }catch(e){}
   // v15.98: el cuadre de la semana pasada, si faltó más del 3% de la venta
   try{ const C=cuadreInventario('semana_pasada');
     if(C.venta>0&&C.tot.falta/C.venta>0.03) out.push({sev:1,txt:`Cuadre de la semana pasada: faltaron ${fmt(C.tot.falta)} de inventario (${(C.tot.falta/C.venta*100).toFixed(1)}% de la venta)`,
@@ -22631,6 +22753,7 @@ function atencionDueno(){
 }
 window.dbIr=ir=>{
   if(ir==='cuadre'){ go('inventario'); setInvMode('cuadre'); return; }
+  if(ir==='cierresem'){ go('reportes'); setRpTab('semana'); return; }
   if(ir==='fijos'){ const d=$('db-fijos-det'); if(d){ d.open=true; d.scrollIntoView({behavior:'smooth',block:'start'}); } return; }
   go(ir);
 };
@@ -23451,8 +23574,8 @@ window.setRpTab=t=>{
   if(t==='menu') try{ renderMenuIng(); }catch(e){ console.warn('menú:',e); }
 };
 function restaurarRpTab(){
-  let t='resumen';
-  try{ t=localStorage.getItem('h5rptab')||'resumen'; }catch(e){}
+  let t=SESSION?.tipo==='admin'?'semana':'resumen';
+  try{ t=localStorage.getItem('h5rptab')||t; }catch(e){}
   if(!document.querySelector(`#page-reportes .rp-panel[data-rt="${t}"]`)) t='resumen';
   setRpTab(t);
 }
@@ -23612,7 +23735,157 @@ window.mostrarQRPantalla=()=>{
   catch(e){ cont.innerHTML='<div style="font-size:12px;color:var(--text2);">Abre esta dirección en la tablet:<br><b>'+url+'</b></div>'; }
 };
 
+// ══════════════════════════════════════════════════════════════
+// CIERRE DE SEMANA (v16.00 · 26-nov)
+// Iván: un solo reporte de la semana, por secciones, que llegue solo.
+// La semana que se cierra es la pasada (lun→vie de venta, lun→dom de
+// dinero). Usa los MISMOS cálculos que el Panel (utilidadPeriodo), el
+// Cuadre (cuadreInventario) y los costos fijos (fijosEstado): ningún
+// número de aquí puede contradecir a otra pantalla.
+// El mandado se compara contra TODAS las compras de insumo de la semana,
+// el Costco de mitad de semana incluido; lo de crédito va aparte.
+// ══════════════════════════════════════════════════════════════
+const MANDADO_SEMANA=7000;
+let _cierreSemMemo=null;
+function cierreSemanaDatos(){
+  const lunHoy=getMonday(today());
+  const d=new Date(lunHoy+'T12:00:00'); d.setDate(d.getDate()-7); const lunes=localDate(d);
+  d.setDate(d.getDate()-7); const lunesAnt=localDate(d);
+  const llave=[lunes,D.ventas.length,D.gastos.length,D.invDiario.length,D.cortes.length,D.inventario.length].join('|');
+  if(_cierreSemMemo&&_cierreSemMemo.llave===llave) return _cierreSemMemo.r;
+  const R=x=>({p:'semana',vent:getWDays(x),gast:getWDays7(x)});
+  const U=utilidadPeriodo(R(lunes)), A=utilidadPeriodo(R(lunesAnt));
+  const dias=getWDays(lunes), dias7=getWDays7(lunes);
+  const tickets=U.ventas.length, tp=tickets?r2(U.ing/tickets):0;
+  const ticketsAnt=A.ventas.length;
+  const porDia=dias.map(f=>({f,v:r2(U.ventas.filter(v=>v.fecha===f).reduce((s,v)=>s+v.total,0))}));
+  const conVenta=porDia.filter(x=>x.v>0);
+  const mejor=conVenta.slice().sort((a,b)=>b.v-a.v)[0]||null, peor=conVenta.length>1?conVenta.slice().sort((a,b)=>a.v-b.v)[0]:null;
+  const prods={};
+  for(const v of U.ventas) for(const it of (v.items||[])){
+    const nom=D.productos.find(p=>p.id===it.id)?.nombre||it.nombre||'Otro';
+    const x=(prods[nom]??={n:0,pesos:0}); x.n+=it.qty||1; x.pesos=r2(x.pesos+(Number(it.precio)||0)*(it.qty||1));
+  }
+  const top=Object.entries(prods).map(([nom,x])=>({nom,...x})).sort((a,b)=>b.n-a.n).slice(0,5);
+  const esInsumo=g=>g.cat==='proveedor'||g.cat==='costco';
+  const credito=g=>!!(g.pendientePago||g.fechaPago);
+  const compras=D.gastos.filter(g=>dias7.includes(g.fecha)&&esInsumo(g));
+  const mandado=r2(compras.filter(g=>!credito(g)).reduce((s,g)=>s+(g.monto||0),0));
+  const aCredito=r2(compras.filter(credito).reduce((s,g)=>s+(g.monto||0),0));
+  const presupuesto=Number(CFG?.presupuestoMandado)>0?Number(CFG.presupuestoMandado):MANDADO_SEMANA;
+  const C=cuadreInventario('semana_pasada');
+  let F={debe:[],totalDebe:0,nDepositos:0}; try{ F=fijosEstado(); }catch(e){}
+  const conCorte=new Set(D.cortes.map(c=>c.fecha));
+  const sinCorte=dias.filter(f=>U.ventas.some(v=>v.fecha===f)&&!conCorte.has(f));
+  const pendCuadre=C.sinArticulo.length+C.sinReceta.length+C.sinPrecio.length+C.sinConteo.length+C.imposibles.length;
+  const r={lunes,viernes:dias[4],U,A,tickets,ticketsAnt,tp,porDia,mejor,peor,top,mandado,aCredito,presupuesto,
+    nCompras:compras.length,C,F,sinCorte,pendCuadre,
+    varVenta:A.ing>0?(U.ing-A.ing)/A.ing*100:null,
+    foodCost:U.ventaCubV>0?U.pctCostoV*100:null};
+  _cierreSemMemo={llave,r}; return r;
+}
+const pctTxt=v=>v==null?'sin dato':`${v>=0?'+':''}${v.toFixed(1)}%`;
+const diaNombre=f=>new Date(f+'T12:00:00').toLocaleDateString('es-MX',{weekday:'long'});
+// Las secciones del reporte, una sola vez: la pantalla, el PDF y el
+// WhatsApp leen la misma lista y no pueden decir cosas distintas.
+function cierreSemanaSecciones(S){
+  const U=S.U, C=S.C, T=C.tot, dif=r2(S.presupuesto-S.mandado);
+  return [
+    {t:'1. Ventas',filas:[
+      ['Venta de la semana',fmt(U.ing)],
+      ['Contra la semana anterior',S.varVenta==null?'sin dato':`${pctTxt(S.varVenta)} (${fmt(S.A.ing)})`],
+      ['Tickets',`${S.tickets} (la semana anterior ${S.ticketsAnt})`],
+      ['Ticket promedio',fmt(S.tp)],
+      ['Mejor día',S.mejor?`${diaNombre(S.mejor.f)}, ${fmt(S.mejor.v)}`:'sin ventas'],
+      ...(S.peor?[['Día más flojo',`${diaNombre(S.peor.f)}, ${fmt(S.peor.v)}`]]:[]),
+      ...S.top.map((p,i)=>[i===0?'Lo más vendido':'',`${p.nom}: ${p.n} pz`])]},
+    {t:'2. Dinero',filas:[
+      ['Utilidad',`${fmt(U.util)} (margen ${U.margen}%)`],
+      ['Costo de los insumos vendidos',`${fmt(U.cogsV)}${S.foodCost!=null?` (food cost ${S.foodCost.toFixed(1)}%)`:''}`],
+      ['Nómina de la semana',fmt(U.nom)],
+      ['Gastos de operación y fijos',fmt(U.operacion)],
+      ['Comisión de la terminal',fmt(U.comision)],
+      ['Ventas con costo completo',`${U.coberturaV}% de la venta`]]},
+    {t:'3. Compras',filas:[
+      ['Mandado de la semana',`${fmt(S.mandado)} en ${S.nCompras} ticket${S.nCompras===1?'':'s'}`],
+      ['Presupuesto',fmt(S.presupuesto)],
+      [dif>=0?'Sobró':'Te pasaste por',fmt(Math.abs(dif))],
+      ...(S.aCredito>0?[['A crédito (va aparte)',fmt(S.aCredito)]]:[])]},
+    {t:'4. Inventario',filas:[
+      ['Diferencia sin explicar',`${T.dif<0?'faltan':'sobran'} ${fmt(Math.abs(T.dif))}`],
+      ['Faltó en total',`${fmt(T.falta)}${C.venta>0?` (${(T.falta/C.venta*100).toFixed(1)}% de la venta)`:''}`],
+      ['Merma registrada',fmt(T.merma)],
+      ['Lo que más faltó',C.filas.filter(f=>(f.p.dif||0)<0).slice(0,3).map(f=>`${f.inv.nombre} ${fmt(Math.abs(f.p.dif))}`).join(', ')||'nada'],
+      ['Pendientes para que cuadre',S.pendCuadre?`${S.pendCuadre} (en Inventario, pestaña Cuadre)`:'ninguno']]},
+    {t:'5. Por pagar y pendientes',filas:[
+      ['Costos fijos por pagar',S.F.debe.length?`${fmt(S.F.totalDebe)}: ${S.F.debe.slice(0,4).map(g=>`${g.fijo==='imss'?'Seguro social':g.fijo==='renta'?'Renta':g.fijo==='banamex'?'Banamex':g.prov} ${fmt(g.monto)}`).join(', ')}`:'nada'],
+      ['Depósitos del fondo de ahorro por registrar',String(S.F.nDepositos||0)],
+      ['Días sin corte de caja',S.sinCorte.length?S.sinCorte.map(f=>`${diaNombre(f)} ${fmtFecha(f)}`).join(', '):'ninguno']]},
+  ];
+}
+function renderCierreSemana(){
+  const el=$('rp-semana'); if(!el) return;
+  if(SESSION?.tipo!=='admin'){ el.innerHTML='<p style="font-size:12.5px;color:var(--text3);">El cierre de semana lo ve el administrador.</p>'; return; }
+  let S; try{ S=cierreSemanaDatos(); }catch(e){ console.warn('cierre semana:',e); el.innerHTML='<p style="font-size:12.5px;color:var(--text3);">No se pudo armar el cierre de la semana.</p>'; return; }
+  const sec=cierreSemanaSecciones(S);
+  el.innerHTML=`<div class="card" style="margin-bottom:10px;">
+    <div class="sh"><span class="ct" style="margin-bottom:0;">Cierre de la semana del ${fmtFecha(S.lunes)} al ${fmtFecha(S.viernes)}</span>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button class="btn bd bsm" onclick="cierreSemanaPDF()"><svg class="ic"><use href="#i-download"/></svg> PDF</button>
+        <button class="btn bs bsm" onclick="cierreSemanaWA()">WhatsApp</button></div></div>
+    <p style="font-size:11.5px;color:var(--text3);margin:4px 0 0;">Todo lo de la semana en una página. Los mismos números del Panel, del Cuadre y de los costos fijos. El lunes te llega un aviso cuando está listo.</p></div>
+  <div class="g2" style="gap:10px;">${sec.map(x=>`<div class="card"><div class="ct">${x.t}</div>
+    ${x.filas.map(([a,b])=>`<div class="sr" style="align-items:flex-start;gap:10px;"><span style="font-size:12.5px;color:var(--text2);">${esc(a)}</span><span class="mono" style="font-size:12.5px;text-align:right;">${esc(b)}</span></div>`).join('')}
+    ${x.t.startsWith('4')&&S.pendCuadre?`<button class="btn bs bsm" style="margin-top:8px;" onclick="go('inventario');setInvMode('cuadre')">Completar el cuadre</button>`:''}</div>`).join('')}</div>`;
+}
+window.cierreSemanaPDF=()=>{
+  if(SESSION?.tipo!=='admin'){toast('Solo el administrador',2400,'warn');return;}
+  const J=window.jspdf?.jsPDF; if(!J){toast('Cargando la librería de PDF, intenta otra vez',2500,'warn');return;}
+  const S=cierreSemanaDatos(), sec=cierreSemanaSecciones(S);
+  const doc=new J(); const W=doc.internal.pageSize.getWidth(), H=doc.internal.pageSize.getHeight(), verde=[26,46,24];
+  doc.setFont('helvetica','bold');doc.setFontSize(16);doc.setTextColor(...verde);
+  doc.text('El Huerto · Cierre de semana',14,17);
+  doc.setFont('helvetica','normal');doc.setFontSize(9.5);doc.setTextColor(110);
+  doc.text(`Del ${fmtFecha(S.lunes)} al ${fmtFecha(S.viernes)} · generado el ${fmtFecha(today())}`,14,23);
+  doc.setDrawColor(126,200,80);doc.setLineWidth(.6);doc.line(14,26,W-14,26);
+  let y=33;
+  for(const x of sec){
+    if(y>H-50){doc.addPage();y=18;}
+    doc.setFont('helvetica','bold');doc.setFontSize(12);doc.setTextColor(...verde);doc.text(x.t,14,y);
+    doc.autoTable({startY:y+2,body:x.filas,theme:'grid',bodyStyles:{fontSize:9,textColor:[40,40,40]},
+      columnStyles:{0:{cellWidth:72,textColor:[90,90,90]},1:{fontStyle:'bold'}},margin:{left:14,right:14}});
+    y=doc.lastAutoTable.finalY+9;
+  }
+  const n=doc.getNumberOfPages();
+  for(let i=1;i<=n;i++){doc.setPage(i);doc.setFontSize(7.5);doc.setTextColor(150);doc.text(`El Huerto · Cierre de semana · página ${i} de ${n}`,W/2,H-8,{align:'center'});}
+  doc.save(`ElHuerto_CierreSemana_${S.lunes}.pdf`);
+  logAudit('cierre_semana_pdf',{semana:S.lunes,venta:S.U.ing,utilidad:S.U.util});
+  toast('Cierre de semana descargado',2800);
+};
+function cierreSemanaTexto(S){
+  return `*El Huerto · Cierre de semana*\nDel ${fmtFecha(S.lunes)} al ${fmtFecha(S.viernes)}\n\n`+
+    cierreSemanaSecciones(S).map(x=>`*${x.t}*\n`+x.filas.map(([a,b])=>a?`${a}: ${b}`:`  ${b}`).join('\n')).join('\n\n');
+}
+window.cierreSemanaWA=()=>{
+  const S=cierreSemanaDatos();
+  window.open(`https://wa.me/?text=${encodeURIComponent(cierreSemanaTexto(S))}`,'_blank');
+  logAudit('cierre_semana_wa',{semana:S.lunes});
+};
+// Aviso al teléfono una vez por semana, la primera vez que el dueño abre
+// la app desde el lunes (no hay servidor que lo mande a una hora fija).
+async function cierreSemanaAviso(){
+  if(SESSION?.tipo!=='admin') return;
+  if(!D.ventas.length||!D.gastos.length) return;   // todavía no cargan los datos
+  const lun=getMonday(today()), k='h5cierreSem-'+lun;
+  try{ if(localStorage.getItem(k)) return; localStorage.setItem(k,'1'); }catch(e){ return; }
+  try{
+    const S=cierreSemanaDatos(), dif=r2(S.presupuesto-S.mandado);
+    await avisarDueno('Cierre de la semana listo',
+      `Venta ${fmt(S.U.ing)} (${pctTxt(S.varVenta)}) · utilidad ${fmt(S.U.util)} · mandado ${dif>=0?'sobró':'te pasaste'} ${fmt(Math.abs(dif))}. Ábrelo en Reportes, pestaña Semana.`,'cierre-semana');
+  }catch(e){ console.warn('aviso cierre:',e); }
+}
 function renderReportes(){
+  try{ renderCierreSemana(); }catch(e){ console.warn('cierre semana:',e); }
   const {p,fechas,label}=getReportePeriodo();
   const cm=curM(); const td=today();
   const ventas=getVentasFiltradas(fechas);

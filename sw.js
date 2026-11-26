@@ -1,5 +1,5 @@
 // Service Worker — El Huerto v13.1
-const CACHE_NAME = 'el-huerto-v15.99'; // Sin emoji en la interfaz: iconos de línea y palabras
+const CACHE_NAME = 'el-huerto-v16.00'; // Completar el cuadre y cierre de semana
 const ASSETS = [
   '/',
   '/index.html',
