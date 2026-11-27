@@ -1,5 +1,5 @@
 // Service Worker — El Huerto v13.1
-const CACHE_NAME = 'el-huerto-v16.02'; // Compra por paquete, pedido conjunto de desechables y marca en un ajuste
+const CACHE_NAME = 'el-huerto-v16.03'; // Config compartida entre aparatos y precios de proveedores
 const ASSETS = [
   '/',
   '/index.html',

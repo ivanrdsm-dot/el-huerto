@@ -3748,6 +3748,39 @@ function marcaArchivo(v){
     setDoc(doc(db,ARCH_COL,'_indice'),{meses},{merge:true}).catch(e=>console.warn('archivo sucio:',e?.code||e));
   },800);
 }
+// ══ CONFIGURACIÓN COMPARTIDA (v16.03 · 26-nov) ═══════════════
+// CFG vivía solo en el aparato donde se guardó (localStorage): el gasto
+// base, el WhatsApp del reporte o las metas podían ser distintos en el
+// teléfono de Iván y en la computadora de la caja, y cada aparato
+// calculaba la utilidad con su propio número. Ahora lo del negocio vive
+// en sistema/config y llega a todos; lo de la impresora sigue siendo
+// de cada aparato (cada uno tiene la suya).
+const CFG_COMPARTIDA=['negocio','tel','msg','rfc','gastoBaseSem','waReporte','waHora','ordTiempos','lealtad','kpiTargets','rentaMensual','presupuestoMandado','comisionTerminal'];
+const cfgCompartida=()=>Object.fromEntries(CFG_COMPARTIDA.filter(k=>CFG[k]!==undefined).map(k=>[k,CFG[k]]));
+let _cfgRemota=null;   // null = todavía no contesta Firestore
+async function guardarCFG(){
+  try{ localStorage.setItem('h5cfg',JSON.stringify(CFG)); }catch(e){}
+  if(!SESSION||!esAdminOGerente()) return true;   // el personal no cambia lo del negocio
+  try{ await escrituraOk(setDoc(doc(db,'sistema','config'),{...cfgCompartida(),actualizado:Date.now(),por:SESSION?.nombre||''},{merge:true})); }
+  catch(e){ console.warn('config:',e?.code||e); toast('Se guardó en este aparato, pero no en los demás: revisa la conexión',4500,'warn'); return false; }
+  return true;
+}
+function escucharConfig(){
+  _unsubs.push(onSnapshot(doc(db,'sistema','config'),sn=>{
+    const d=sn.data();
+    if(!d){
+      // Primera vez: el dueño sube lo que tiene su aparato y ese manda
+      if(SESSION?.tipo==='admin'&&_cfgRemota===null){ _cfgRemota={}; guardarCFG(); }
+      return;
+    }
+    _cfgRemota=d;
+    const defT=CFG.kpiTargets||{};
+    for(const k of CFG_COMPARTIDA) if(d[k]!==undefined) CFG[k]=d[k];
+    CFG.kpiTargets={...defT,...(d.kpiTargets||{})};
+    try{ localStorage.setItem('h5cfg',JSON.stringify(CFG)); }catch(e){}
+    if(READY) try{ scheduleRender(); }catch(e){}
+  },e=>console.warn('config:',e?.code||e)));
+}
 // ══ LA MARCA EN UN SOLO AJUSTE (v16.02 · 26-nov) ═══════════════
 // El Huerto se va a llamar Enzo Daily. El nombre vive en sistema/marca
 // para que cambie en todos los aparatos a la vez: pantallas, tickets,
@@ -3787,8 +3820,8 @@ window.guardarMarca=async()=>{
   if(n.length<2){toast('Escribe el nombre de la marca',2400,'warn');return;}
   if(n===marca()){toast('Ese ya es el nombre',2000);return;}
   if(!confirm(`Cambiar el nombre de "${marca()}" a "${n}"?\n\nCambia en todos los aparatos: pantallas, tickets, PDF, WhatsApp y el menú.`)) return;
-  const ok=await escrituraOk(setDoc(doc(db,'sistema','marca'),{nombre:n,cambio:today()},{merge:true}));
-  if(ok===false) return;
+  try{ await escrituraOk(setDoc(doc(db,'sistema','marca'),{nombre:n,cambio:today()},{merge:true})); }
+  catch(e){ toast('No se pudo guardar la marca: revisa la conexión',3500,'error'); return; }
   const antes=marca(); MARCA={...MARCA,nombre:n};
   try{ localStorage.setItem('h5marca',JSON.stringify(MARCA)); }catch(e){}
   logAudit('marca',{de:antes,a:n});
@@ -3886,7 +3919,7 @@ function listenAll(){
   if(!publico&&cols.includes('ventas')&&usaArchivo()){ cargarArchivoVentas(); escucharMetas(); }
   // v16.02: la marca la escuchan todos (también el menú y la tarjeta pública);
   // el pedido conjunto de desechables solo el personal
-  escucharMarca(); if(!publico) escucharPedidoDesechables();
+  escucharMarca(); escucharConfig(); if(!publico) escucharPedidoDesechables();
   else if(!usaArchivo()){ ARCHIVO_VENTAS=[]; ARCH_LISTO=false; _archCargado=null; }
 }
 // ── Colecciones que se cayeron: se dice en voz alta ──────────
@@ -12537,7 +12570,7 @@ window.abrirCfgLealtad=async()=>{
   if(p===null)return;
   const meta=Math.max(2,parseInt(m)||10);
   CFG.lealtad={meta,premio:p.trim()||'Smoothie gratis'};
-  try{localStorage.setItem('h5cfg',JSON.stringify(CFG));}catch(e){}
+  guardarCFG();
   logAudit('lealtad_config',{meta,premio:CFG.lealtad.premio});
   toast(`Programa: ${meta} sellos para ${CFG.lealtad.premio}`,3200);
   renderLealtadPanel();
@@ -14091,7 +14124,7 @@ window.toggleOrdCfg=()=>{const c=$('ord-cfg');c.style.display=c.style.display===
 window.saveOrdTiempos=()=>{
   const w=parseInt($('ord-cfg-warn').value)||7, u=parseInt($('ord-cfg-urgent').value)||12;
   CFG.ordTiempos={warn:Math.min(w,u-1),urgent:u};
-  try{localStorage.setItem('h5cfg',JSON.stringify(CFG));}catch(e){}
+  guardarCFG();
   toast(`Tiempos: advertencia ${CFG.ordTiempos.warn} min · urgente ${u} min`);
   $('ord-cfg').style.display='none';
   renderOrdenes();
@@ -18682,8 +18715,8 @@ function renderDesechablesCard(){
   </div>`;
 }
 window.desechablesPedido=async()=>{
-  const ok=await escrituraOk(setDoc(doc(db,'sistema','pedidoDesechables'),{ult:today()},{merge:true}));
-  if(ok===false) return;
+  try{ await escrituraOk(setDoc(doc(db,'sistema','pedidoDesechables'),{ult:today()},{merge:true})); }
+  catch(e){ toast('No se pudo guardar: revisa la conexión',3500,'error'); return; }
   D.pedidoDesechables={...(D.pedidoDesechables||{}),ult:today()}; _desechMemo=null; _surtidoMemo=null;
   logAudit('pedido_desechables',{fecha:today()});
   toast('Pedido de desechables anotado: el siguiente sale solo',3000);
@@ -18707,6 +18740,115 @@ function escucharPedidoDesechables(){
   _unsubs.push(onSnapshot(doc(db,'sistema','pedidoDesechables'),sn=>{
     D.pedidoDesechables=sn.data()||{}; _desechMemo=null; _surtidoMemo=null;
   },e=>console.warn('desechables:',e?.code||e)));
+}
+// ══════════════════════════════════════════════════════════════
+// PRECIOS DE LOS PROVEEDORES (v16.03 · 26-nov)
+// Cada ticket ya trae el precio de cada artículo, pero nadie lo
+// comparaba. Aquí, por insumo: el precio por kg, L o pieza de cada
+// compra, quién lo vendió y cuándo. De ahí salen dos avisos:
+//   · subió: la última compra cuesta 10% o más que la mediana de las
+//     3 anteriores (de cualquier proveedor);
+//   · más barato en otro lado: en 90 días se compró en 2 o más
+//     proveedores y el de la última compra no es el más barato.
+// El dinero en juego es la diferencia por lo que se usa a la semana.
+// Una compra con precio 4 veces arriba o abajo de lo normal es un
+// error de unidad en el ticket, no un precio: no cuenta.
+// ══════════════════════════════════════════════════════════════
+let _preciosMemo=null;
+function preciosInsumos(){
+  const llave=[today(),D.gastos.length,D.inventario.length,D.ventas.length].join('|');
+  if(_preciosMemo&&_preciosMemo.llave===llave) return _preciosMemo.r;
+  const invs=D.inventario.map(i=>({i,k:normInvNombre(i.nombre)}));
+  const por={};
+  for(const g of D.gastos){
+    const f=llegadaDe(g); if(!f) continue;
+    const prov=provCanonico(g.prov)||g.prov||'Sin proveedor';
+    for(const pt of (g.partidas||[])){
+      if(pt.noInv) continue;
+      const nom=pt.art||pt.c, imp=Number(pt.i)||0; if(!nom||!(imp>0)) continue;
+      const k=normInvNombre(nom);
+      const hit=invs.find(x=>x.k===k)||(!pt.art&&invs.find(x=>mismoInsumo(k,x.i.nombre)));
+      if(!hit) continue;
+      const q=qtyToInvUnit(pt.q,pt.u,hit.i.unit); if(!(q>0)) continue;
+      (por[hit.i.id]??=[]).push({f,prov,pu:imp/q,imp,ticket:g.ticket||''});
+    }
+  }
+  let porSem={}; try{ porSem=consumoTeoricoSemanal().porSemana||{}; }catch(e){}
+  const hace90=addDiasISO(today(),-90), hace14=addDiasISO(today(),-14);
+  const items=[], subidas=[], baratos=[];
+  for(const [id,arr0] of Object.entries(por)){
+    const inv=D.inventario.find(i=>String(i.id)===String(id)); if(!inv) continue;
+    const o=[...arr0].map(x=>x.pu).sort((a,b)=>a-b), med=o[Math.floor(o.length/2)];
+    const arr=arr0.filter(x=>x.pu<=med*4&&x.pu>=med/4).sort((a,b)=>a.f.localeCompare(b.f));
+    if(!arr.length) continue;
+    const ult=arr[arr.length-1];
+    const uso=Number(porSem[id])||0;
+    const it={inv,compras:arr,ult,uso};
+    // ¿Subió? La última contra la mediana de las 3 anteriores
+    const prev=arr.slice(-4,-1).map(x=>x.pu).sort((a,b)=>a-b);
+    if(prev.length){
+      const ref=prev[Math.floor(prev.length/2)], cambio=(ult.pu-ref)/ref*100;
+      it.cambio=cambio; it.ref=ref;
+      if(cambio>=10&&ult.f>=hace14) subidas.push({...it,impacto:r2((ult.pu-ref)*uso)});
+    }
+    // ¿Más barato en otro proveedor? (90 días)
+    const rec=arr.filter(x=>x.f>=hace90), provs={};
+    for(const x of rec) (provs[x.prov]??=[]).push(x.pu);
+    const lista=Object.entries(provs).map(([prov,ps])=>{const s=[...ps].sort((a,b)=>a-b);return {prov,pu:s[Math.floor(s.length/2)],n:ps.length};}).sort((a,b)=>a.pu-b.pu);
+    it.provs=lista;
+    if(lista.length>=2&&lista[0].prov!==ult.prov){
+      const actual=lista.find(x=>x.prov===ult.prov)||{pu:ult.pu};
+      const dif=(actual.pu-lista[0].pu)/actual.pu*100;
+      if(dif>=5) baratos.push({...it,barato:lista[0],actual,dif,ahorroSem:r2((actual.pu-lista[0].pu)*uso)});
+    }
+    items.push(it);
+  }
+  subidas.sort((a,b)=>(b.impacto||0)-(a.impacto||0)||b.cambio-a.cambio);
+  baratos.sort((a,b)=>b.ahorroSem-a.ahorroSem||b.dif-a.dif);
+  const r={items:items.sort((a,b)=>a.inv.nombre.localeCompare(b.inv.nombre)),subidas,baratos,
+    ahorroSem:r2(baratos.reduce((s,x)=>s+x.ahorroSem,0))};
+  _preciosMemo={llave,r}; return r;
+}
+// Precio por la unidad en que se compra (kg y L en lugar de g y ml)
+function precioCompraTxt(inv,pu){
+  const u=normUnit(inv.unit||'');
+  if(u==='g') return `${fmt(pu*1000)}/kg`;
+  if(u==='ml') return `${fmt(pu*1000)}/L`;
+  return `${fmt(pu)}/${inv.unit||'pz'}`;
+}
+let PRECIOS_VER_TODO=false;
+window.preciosVerTodo=()=>{PRECIOS_VER_TODO=!PRECIOS_VER_TODO;renderInv();};
+function renderPreciosCard(){
+  if(SESSION?.tipo!=='admin') return '';
+  let R; try{ R=preciosInsumos(); }catch(e){ console.warn('precios:',e); return ''; }
+  if(!R.items.length) return '';
+  const fila=(a,b,c)=>`<div class="sr" style="align-items:flex-start;gap:10px;"><span style="font-size:12.5px;min-width:0;">${a}${c?`<div style="font-size:11px;color:var(--text3);">${c}</div>`:''}</span><span class="mono" style="font-size:12.5px;text-align:right;white-space:nowrap;">${b}</span></div>`;
+  const lista=PRECIOS_VER_TODO?R.items:R.items.filter(it=>it.compras.length>=2).slice(0,12);
+  return `<div class="card" style="margin-bottom:12px;">
+    <div class="sh"><span class="ct" style="margin-bottom:0;">Precios de tus proveedores</span>
+      <span style="font-size:11.5px;color:var(--text3);">de los tickets de compra</span></div>
+    <div class="g2" style="gap:14px;margin-top:6px;">
+      <div><div style="font-size:12.5px;font-weight:700;margin-bottom:2px;">Subieron de precio (${R.subidas.length})</div>
+        <div style="font-size:11px;color:var(--text3);margin-bottom:4px;">Compras de las últimas 2 semanas que costaron 10% o más que las anteriores.</div>
+        ${R.subidas.length?R.subidas.slice(0,8).map(x=>fila(`<b>${esc(x.inv.nombre)}</b> · ${esc(x.ult.prov)}`,`+${x.cambio.toFixed(0)}%`,
+          `de ${precioCompraTxt(x.inv,x.ref)} a ${precioCompraTxt(x.inv,x.ult.pu)} el ${fmtFecha(x.ult.f)}${x.impacto>0?` · ${fmt(x.impacto)} más por semana`:''}`)).join('')
+          :'<div style="font-size:12px;color:var(--text3);">Ninguno subió.</div>'}</div>
+      <div><div style="font-size:12.5px;font-weight:700;margin-bottom:2px;">Más barato en otro proveedor (${R.baratos.length})</div>
+        <div style="font-size:11px;color:var(--text3);margin-bottom:4px;">Mismo insumo, comprado en dos o más lugares en 90 días. Revisa que sea la misma calidad y presentación.</div>
+        ${R.baratos.length?R.baratos.slice(0,8).map(x=>fila(`<b>${esc(x.inv.nombre)}</b>`,x.ahorroSem>0?`${fmt(x.ahorroSem)}/sem`:`-${x.dif.toFixed(0)}%`,
+          `${esc(x.barato.prov)} ${precioCompraTxt(x.inv,x.barato.pu)} contra ${esc(x.ult.prov)} ${precioCompraTxt(x.inv,x.actual.pu)}`)).join('')
+          +(R.ahorroSem>0?`<div style="font-size:12px;font-weight:700;margin-top:6px;text-align:right;">Ahorro posible: ${fmt(R.ahorroSem)} por semana</div>`:'')
+          :'<div style="font-size:12px;color:var(--text3);">Nada que comparar todavía.</div>'}</div>
+    </div>
+    <details style="margin-top:10px;"><summary style="font-size:12.5px;font-weight:650;cursor:pointer;">Historial por insumo</summary>
+      ${lista.map(it=>`<div style="padding:8px 0;border-top:1px solid var(--border);">
+        <div style="display:flex;justify-content:space-between;gap:8px;font-size:12.5px;"><b>${esc(it.inv.nombre)}</b><span class="mono">${precioCompraTxt(it.inv,it.ult.pu)} · ${esc(it.ult.prov)}</span></div>
+        <div style="font-size:11px;color:var(--text3);">${it.compras.slice(-6).reverse().map(x=>`${fmtFecha(x.f)} ${esc(x.prov)} ${precioCompraTxt(it.inv,x.pu)}`).join(' · ')}</div>
+        ${it.provs&&it.provs.length>=2?`<div style="font-size:11px;color:var(--text2);">90 días: ${it.provs.map(p=>`${esc(p.prov)} ${precioCompraTxt(it.inv,p.pu)}`).join(' · ')}</div>`:''}
+      </div>`).join('')}
+      <button class="btn bs bsm" style="margin-top:8px;" onclick="preciosVerTodo()">${PRECIOS_VER_TODO?'Ver solo los que tienen varias compras':`Ver los ${R.items.length} insumos`}</button>
+    </details>
+  </div>`;
 }
 function renderSurtidoCard(){
   const S=surtidoSugerido();
@@ -19507,6 +19649,7 @@ function renderInvDashboard(){
 
   html+=renderSurtidoCard();
   html+=renderDesechablesCard();
+  html+=renderPreciosCard();
   html+=renderReneeCard();
   // La merma de la semana se mudó a la pestaña Cuadre (v15.98)
 
@@ -20711,7 +20854,7 @@ window.kpiGuardarTargets=async()=>{
     nuevos[k]=isNaN(v)?CFG.kpiTargets[k]:v;
   });
   CFG.kpiTargets=nuevos;
-  try{localStorage.setItem('h5cfg',JSON.stringify(CFG));}catch(e){}
+  guardarCFG();
   $('kpi-targets-modal').style.display='none';
   toast('Targets actualizados',2000);
   renderKPIs();
@@ -23082,6 +23225,11 @@ function atencionDueno(){
     const fu=Object.values(porArt).filter(a=>a.n>=3&&a.falta>=Math.ceil(a.n*0.6)&&a.pesos<=-50).sort((a,b)=>a.pesos-b.pesos).slice(0,2);
     if(fu.length) out.push({sev:1,txt:`Fuga esta semana: ${fu.map(a=>a.inv.nombre).join(' y ')}`,det:fu.map(a=>`faltó ${a.falta} de ${a.n} conteos · ${fmt(Math.abs(r2(a.pesos)))}`).join(' · '),ir:'inventario'});
   }catch(e){}
+  // v16.03: precios que subieron en las últimas 2 semanas
+  try{ const P=preciosInsumos(), sub=P.subidas.filter(x=>(x.impacto||0)>=20);
+    if(sub.length) out.push({sev:2,txt:`Subieron de precio: ${sub.slice(0,3).map(x=>`${x.inv.nombre} +${x.cambio.toFixed(0)}%`).join(', ')}`,
+      det:`${fmt(r2(sub.reduce((a,x)=>a+(x.impacto||0),0)))} más por semana · compara proveedores en Inventario, pestaña Comprar`,ir:'inventario'});
+  }catch(e){}
   // v16.02: pedido conjunto de desechables
   try{ const P=pedidoDesechables();
     if(P&&(P.toca||P.urgentes.length)) out.push({sev:P.urgentes.length?1:2,
@@ -24187,7 +24335,10 @@ function cierreSemanaSecciones(S){
       ['Mandado de la semana',`${fmt(S.mandado)} en ${S.nCompras} ticket${S.nCompras===1?'':'s'}`],
       ['Presupuesto',fmt(S.presupuesto)],
       [dif>=0?'Sobró':'Te pasaste por',fmt(Math.abs(dif))],
-      ...(S.aCredito>0?[['A crédito (va aparte)',fmt(S.aCredito)]]:[])]},
+      ...(S.aCredito>0?[['A crédito (va aparte)',fmt(S.aCredito)]]:[]),
+      ...(()=>{ try{ const P=preciosInsumos();
+        return [['Subieron de precio',P.subidas.length?P.subidas.slice(0,3).map(x=>`${x.inv.nombre} +${x.cambio.toFixed(0)}%`).join(', '):'ninguno'],
+          ...(P.ahorroSem>0?[['Más barato en otro proveedor',`${fmt(P.ahorroSem)} por semana posibles`]]:[])]; }catch(e){ return []; } })()]},
     {t:'4. Inventario',filas:[
       ['Diferencia sin explicar',`${T.dif<0?'faltan':'sobran'} ${fmt(Math.abs(T.dif))}`],
       ['Faltó en total',`${fmt(T.falta)}${C.venta>0?` (${(T.falta/C.venta*100).toFixed(1)}% de la venta)`:''}`],
@@ -24543,6 +24694,7 @@ window.saveConfig=()=>{
   const prevTargets=CFG.kpiTargets;
   const prevOrd=CFG.ordTiempos||{warn:7,urgent:12};
   CFG={
+    ...CFG,   // v16.03: conservar lo que no está en este formulario (renta, presupuesto, comisión…)
     ordTiempos:prevOrd,
     negocio:$('cfg-neg').value.trim()||'El Huerto',
     tel:$('cfg-tel').value.trim(),
@@ -24557,7 +24709,7 @@ window.saveConfig=()=>{
     waHora:$('cfg-wa-hora')?$('cfg-wa-hora').value||'21:00':'21:00',
     kpiTargets:prevTargets
   };
-  try{localStorage.setItem('h5cfg',JSON.stringify(CFG));}catch(e){}
+  guardarCFG();
   renderConfig();
   toast('Config guardada — gasto base '+fmt(gastoSemBase())+'/semana');
 };
@@ -24947,7 +25099,7 @@ window.ajustarStock=id=>{
 window.saveAjConfig=()=>{
   // Preservar autoPrint y kpiTargets
   CFG={...CFG,negocio:$('aj-cfg-neg').value.trim()||'El Huerto',tel:$('aj-cfg-tel').value.trim(),msg:$('aj-cfg-msg').value.trim()||'¡Gracias!'};
-  try{localStorage.setItem('h5cfg',JSON.stringify(CFG));}catch(e){}
+  guardarCFG();
   toast('Config guardada');
 };
 
