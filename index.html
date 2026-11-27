@@ -1321,7 +1321,7 @@ nav{padding-top:env(safe-area-inset-top);}
   <div class="modal" style="max-width:560px;margin-top:8vh;">
     <div style="display:flex;gap:8px;align-items:center;">
       <svg class="ic" style="width:18px;height:18px;color:var(--text3);"><use href="#i-search"/></svg>
-      <input id="busca-q" type="search" autocomplete="off" placeholder="Buscar en El Huerto" oninput="renderBuscador()" style="flex:1;font-size:15px;">
+      <input id="busca-q" type="search" autocomplete="off" placeholder="Buscar" oninput="renderBuscador()" style="flex:1;font-size:15px;">
       <button class="btn bs bxs" onclick="cerrarBuscador()" aria-label="Cerrar"><svg class="ic"><use href="#i-x"/></svg></button>
     </div>
     <div id="busca-res" style="max-height:62vh;overflow-y:auto;margin-top:6px;"></div>
@@ -1523,7 +1523,7 @@ nav{padding-top:env(safe-area-inset-top);}
 <div class="modal-bg" id="kpi-nps-modal" style="display:none;" onclick="if(event.target===this)this.style.display='none'">
   <div class="modal" style="max-width:380px;text-align:center;">
     <div class="modal-head"><span class="modal-title"><svg class="ic"><use href="#i-chart"/></svg> Capturar NPS</span><button class="btn bs bxs" onclick="$('kpi-nps-modal').style.display='none'"><svg class="ic"><use href="#i-x"/></svg></button></div>
-    <p style="font-size:12px;color:var(--text2);margin-bottom:12px;">Pregunta: "¿Qué tan probable es que recomiendes El Huerto?" (0-10)</p>
+    <p style="font-size:12px;color:var(--text2);margin-bottom:12px;">Pregunta: "¿Qué tan probable es que recomiendes el negocio?" (0-10)</p>
     <div class="fg"><label>Respuesta (0-10)</label>
       <input type="number" id="kpi-nps-val" min="0" max="10" placeholder="0-10" style="font-size:24px;font-weight:700;text-align:center;padding:14px;" autofocus>
     </div>
@@ -2795,6 +2795,8 @@ nav{padding-top:env(safe-area-inset-top);}
   </div>
   <div class="card">
     <div class="ct">Ticket / Impresora</div>
+    <div class="fg"><label>Nombre de la marca</label><div style="display:flex;gap:6px;"><input type="text" id="cfg-marca" placeholder="El Huerto" style="flex:1;"><button class="btn bs bsm" onclick="guardarMarca()">Cambiar marca</button></div>
+      <div style="font-size:11px;color:var(--text3);margin-top:3px;">Cambia el nombre en todos los aparatos: pantallas, tickets, PDF, WhatsApp y el menú.</div></div>
     <div class="ii"><div class="fg"><label>Nombre en ticket</label><input type="text" id="cfg-neg" placeholder="El Huerto"></div><div class="fg"><label>Teléfono</label><input type="text" id="cfg-tel" placeholder="+52 56 4666 5718"></div></div>
     <div class="fg"><label>RFC del patrón (sale en el registro de asistencia del contador)</label><input type="text" id="cfg-rfc" placeholder="Ej: CARI0209052V0" style="text-transform:uppercase;"></div>
     <div class="fg"><label>Pie de ticket</label><input type="text" id="cfg-msg" placeholder="¡Gracias por tu visita!"></div>
@@ -3746,6 +3748,53 @@ function marcaArchivo(v){
     setDoc(doc(db,ARCH_COL,'_indice'),{meses},{merge:true}).catch(e=>console.warn('archivo sucio:',e?.code||e));
   },800);
 }
+// ══ LA MARCA EN UN SOLO AJUSTE (v16.02 · 26-nov) ═══════════════
+// El Huerto se va a llamar Enzo Daily. El nombre vive en sistema/marca
+// para que cambie en todos los aparatos a la vez: pantallas, tickets,
+// PDF, WhatsApp y el menú. Se cambia en Config, "Nombre de la marca".
+let MARCA={nombre:'El Huerto'};
+try{ Object.assign(MARCA,JSON.parse(localStorage.getItem('h5marca')||'{}')||{}); }catch(e){}
+const marca=()=>String(MARCA.nombre||'El Huerto').trim()||'El Huerto';
+const marcaMay=()=>marca().toUpperCase();
+const marcaPlano=()=>marca().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]/g,'')||'Negocio';
+// En el ticket manda "Nombre en ticket" de Config si se cambió a propósito
+const negocioTicket=()=>(CFG.negocio&&CFG.negocio!=='El Huerto')?CFG.negocio:marca();
+function marcaLogoHTML(){
+  const p=marca().split(/\s+/);
+  return p.length>1?`${esc(p.slice(0,-1).join(' '))} <em>${esc(p[p.length-1])}</em>`:`<em>${esc(p[0])}</em>`;
+}
+function aplicarMarca(){
+  try{
+    document.title=`${marca()} — Sistema de Gestión`;
+    document.querySelectorAll('.logo,.lock-logo,.ld-logo').forEach(el=>{ el.innerHTML=marcaLogoHTML(); });
+    const m=document.querySelector('meta[name="apple-mobile-web-app-title"]'); if(m) m.setAttribute('content',marca());
+    const b=$('busca-q'); if(b) b.placeholder='Buscar en '+marca();
+    const c=$('cfg-marca'); if(c&&document.activeElement!==c) c.value=marca();
+  }catch(e){}
+}
+function escucharMarca(){
+  aplicarMarca();   // con lo guardado en este aparato, antes de que conteste Firestore
+  _unsubs.push(onSnapshot(doc(db,'sistema','marca'),sn=>{
+    const d=sn.data(); if(!d?.nombre) return;
+    const antes=marca(); MARCA={...MARCA,...d};
+    try{ localStorage.setItem('h5marca',JSON.stringify(MARCA)); }catch(e){}
+    aplicarMarca(); if(READY&&antes!==marca()) try{ scheduleRender(); }catch(e){}
+  },e=>console.warn('marca:',e?.code||e)));
+}
+window.guardarMarca=async()=>{
+  if(SESSION?.tipo!=='admin'){toast('Solo el administrador',2400,'warn');return;}
+  const n=($('cfg-marca')?.value||'').trim();
+  if(n.length<2){toast('Escribe el nombre de la marca',2400,'warn');return;}
+  if(n===marca()){toast('Ese ya es el nombre',2000);return;}
+  if(!confirm(`Cambiar el nombre de "${marca()}" a "${n}"?\n\nCambia en todos los aparatos: pantallas, tickets, PDF, WhatsApp y el menú.`)) return;
+  const ok=await escrituraOk(setDoc(doc(db,'sistema','marca'),{nombre:n,cambio:today()},{merge:true}));
+  if(ok===false) return;
+  const antes=marca(); MARCA={...MARCA,nombre:n};
+  try{ localStorage.setItem('h5marca',JSON.stringify(MARCA)); }catch(e){}
+  logAudit('marca',{de:antes,a:n});
+  aplicarMarca(); toast(`La marca ahora es ${n}`,3000); try{ scheduleRender(); }catch(e){}
+};
+window.marcaNombre=()=>marca();
 // ══ META DEL MES (v15.95) ══ vive en sistema/metas para verse en todos
 // los aparatos del dueño (CFG solo vive en el teléfono donde se guardó).
 let METAS={}; try{ METAS=JSON.parse(localStorage.getItem('h5metas')||'{}')||{}; }catch(e){}
@@ -3835,6 +3884,9 @@ function listenAll(){
   });
   // v15.95: el dueño completa la historia con el archivo y escucha la meta
   if(!publico&&cols.includes('ventas')&&usaArchivo()){ cargarArchivoVentas(); escucharMetas(); }
+  // v16.02: la marca la escuchan todos (también el menú y la tarjeta pública);
+  // el pedido conjunto de desechables solo el personal
+  escucharMarca(); if(!publico) escucharPedidoDesechables();
   else if(!usaArchivo()){ ARCHIVO_VENTAS=[]; ARCH_LISTO=false; _archCargado=null; }
 }
 // ── Colecciones que se cayeron: se dice en voz alta ──────────
@@ -12216,7 +12268,7 @@ window.altaLealtad=async()=>{
 };
 window.compartirTarjeta=id=>{
   const c=D.lealtad.find(x=>x.id==id);if(!c)return;
-  const msg=`¡Hola ${c.nombre}! Tu tarjeta de lealtad de *El Huerto* está lista:\n${tarjetaLink(c)}\n\nJunta ${ltMeta()} sellos y llévate: *${ltPremio()}* \nPreséntala al pagar para sumar sellos. ¡Te esperamos!`;
+  const msg=`¡Hola ${c.nombre}! Tu tarjeta de lealtad de *${marca()}* está lista:\n${tarjetaLink(c)}\n\nJunta ${ltMeta()} sellos y llévate: *${ltPremio()}* \nPreséntala al pagar para sumar sellos. ¡Te esperamos!`;
   window.open(`https://wa.me/52${(c.tel||'').replace(/\D/g,'')}?text=${encodeURIComponent(msg)}`,'_blank');
 };
 window.quitarLealtad=()=>{
@@ -12293,7 +12345,7 @@ function renderMenuPublico(){
   const el=$('menu-view'); if(!el||!MODO_MENU) return;
   el.style.display='flex';
   if(MV.enviado){
-    el.innerHTML=`<div class="mv-top"><div class="mv-marca">El Huerto</div><div class="mv-sub">Tu lugar está apartado</div></div>
+    el.innerHTML=`<div class="mv-top"><div class="mv-marca">${esc(marca())}</div><div class="mv-sub">Tu lugar está apartado</div></div>
       <div class="mv-ok">
         <div style="font-size:52px;color:var(--accent);"><svg class="ic"><use href="#i-check"/></svg></div>
         <div style="font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#7a8a76;font-weight:800;">Tu folio</div>
@@ -12314,7 +12366,7 @@ function renderMenuPublico(){
   const n=mvCuenta(), t=mvTotal();
   el.innerHTML=`
     <div class="mv-top">
-      <div class="mv-marca">El Huerto</div>
+      <div class="mv-marca">${esc(marca())}</div>
       <div class="mv-sub">Aparta tu lugar en la fila · pagas en la caja</div>
     </div>
     <div class="mv-cats">${cats.map(c=>`<button class="mv-cat ${MV.cat===c?'on':''}" onclick="mvSetCat('${c}')">${c==='todos'?'Todo':(catPOS[c]||c)}</button>`).join('')}</div>
@@ -12415,7 +12467,7 @@ window.publicarPantalla=publicarPantalla;
 function renderPantallaCliente(d){
   const el=$('pantalla-view'); if(!el) return;
   el.style.display='flex';
-  const marca=`<div><div class="pv-marca">El Huerto</div><div class="pv-sub">${CFG.negocio&&CFG.negocio!=='El Huerto'?CFG.negocio:'Comida real, rápido'}</div></div>`;
+  const marca=`<div><div class="pv-marca">${esc(window.marcaNombre())}</div><div class="pv-sub">${CFG.negocio&&CFG.negocio!=='El Huerto'&&CFG.negocio!==window.marcaNombre()?CFG.negocio:'Comida real, rápido'}</div></div>`;
   if(!d || d.estado==='vacio' || !(d.items||[]).length){
     el.innerHTML=marca+`<div class="pv-centro">
       <div style="font-size:clamp(30px,4.6vw,62px);font-weight:800;">Bienvenido </div>
@@ -12498,22 +12550,22 @@ function diasSinVisita(c){
 const LT_SEGMENTOS={
   casi:{label:'A punto de premio',
     filtro:c=>(c.premios||0)===0&&(c.sellos||0)>0&&(ltMeta()-(c.sellos||0))<=2,
-    msg:'¡Hola {nombre}! Te faltan solo *{faltan} sellos* para tu {premio} en El Huerto. ¡Pásate hoy y complétala! {link}'},
+    msg:'¡Hola {nombre}! Te faltan solo *{faltan} sellos* para tu {premio} en {marca}. ¡Pásate hoy y complétala! {link}'},
   premio:{label:'Con premio sin canjear',
     filtro:c=>(c.premios||0)>0,
-    msg:'¡{nombre}, tienes un *{premio}* esperándote en El Huerto! Ven a canjearlo cuando quieras: {link}'},
+    msg:'¡{nombre}, tienes un *{premio}* esperándote en {marca}! Ven a canjearlo cuando quieras: {link}'},
   inactivos:{label:'Inactivos 14+ días',
     filtro:c=>diasSinVisita(c)>=14,
-    msg:'¡Hola {nombre}! Te extrañamos en El Huerto. Tienes {sellos} sellos guardados — ven por tu smoothie y sigue sumando: {link}'},
+    msg:'¡Hola {nombre}! Te extrañamos en {marca}. Tienes {sellos} sellos guardados — ven por tu smoothie y sigue sumando: {link}'},
   cumple:{label:'Cumple este mes',
     filtro:c=>c.cumple&&c.cumple.slice(5,7)===today().slice(5,7),
-    msg:'¡Feliz cumpleaños {nombre}! En El Huerto te invitamos tu smoothie favorito este mes. Muestra tu tarjeta: {link}'},
+    msg:'¡Feliz cumpleaños {nombre}! En {marca} te invitamos tu smoothie favorito este mes. Muestra tu tarjeta: {link}'},
   vip:{label:'VIP (5+ visitas)',
     filtro:c=>(c.totalVisitas||0)>=5,
-    msg:'{nombre}, eres de la familia El Huerto Gracias por tus {visitas} visitas. Esta semana tenemos algo especial para ti — muestra tu tarjeta: {link}'},
+    msg:'{nombre}, eres de la familia {marca}. Gracias por tus {visitas} visitas. Esta semana tenemos algo especial para ti — muestra tu tarjeta: {link}'},
   todos:{label:'Todos',
     filtro:()=>true,
-    msg:'¡Hola {nombre}! Novedades en El Huerto — pásate esta semana. Tu tarjeta: {link}'},
+    msg:'¡Hola {nombre}! Novedades en {marca}: pásate esta semana. Tu tarjeta: {link}'},
 };
 let ltSegActivo='casi';
 window.setLtSegmento=k=>{
@@ -12528,6 +12580,7 @@ function ltMensajeFinal(c){
     .replace(/{sellos}/g,`${c.sellos||0}/${ltMeta()}`)
     .replace(/{faltan}/g,String(Math.max(0,ltMeta()-(c.sellos||0))))
     .replace(/{premio}/g,ltPremio())
+    .replace(/{marca}/g,marca())
     .replace(/{visitas}/g,String(c.totalVisitas||0))
     .replace(/{link}/g,tarjetaLink(c));
 }
@@ -12589,7 +12642,7 @@ function renderTarjetaPublica(){
     el.innerHTML=cargado
       ?`<div style="padding:60px 24px;text-align:center;font-family:'DM Sans',sans-serif;color:#8a7a68;">
           <div style="font-size:42px;margin-bottom:12px;color:var(--accent);"><svg class="ic"><use href="#i-leaf"/></svg></div>
-          <div style="font-family:'Playfair Display',serif;font-size:22px;color:#D9481C;font-weight:800;margin-bottom:8px;">El Huerto</div>
+          <div style="font-family:'Playfair Display',serif;font-size:22px;color:#D9481C;font-weight:800;margin-bottom:8px;">${esc(marca())}</div>
           <div style="font-size:14px;margin-bottom:6px;">No encontramos la tarjeta <b>${esc(_tarjetaCode)}</b></div>
           <div style="font-size:12px;">Revisa el link o pide tu tarjeta en el mostrador de Ciudad UP.</div>
         </div>`
@@ -12602,7 +12655,7 @@ function renderTarjetaPublica(){
     <div style="background:#F7E7C3;border-radius:18px;padding:22px 20px;box-shadow:0 10px 40px rgba(0,0,0,.18);">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;">
         <div>
-          <div style="font-family:'Playfair Display',serif;font-weight:900;font-size:29px;color:#D9481C;line-height:1;">EL HUERTO</div>
+          <div style="font-family:'Playfair Display',serif;font-weight:900;font-size:29px;color:#D9481C;line-height:1;">${esc(marcaMay())}</div>
           <div style="font-size:8.5px;letter-spacing:2.5px;color:#D9481C;font-weight:700;margin-top:4px;">FRUTA · PANINIS · SMOOTHIES · CAFÉ</div>
         </div>
         <div style="text-align:right;">
@@ -13579,7 +13632,7 @@ function guardasCobro(fechaVenta,firma,total){
   // que se coló al instalar el POS y ensució los reportes por día).
   if(esDiaDescanso(fechaVenta)){
     const dn=new Date(fechaVenta+'T12:00:00').toLocaleDateString('es-MX',{weekday:'long'});
-    if(!confirm(`${fechaVenta} es ${dn} y El Huerto no abre fin de semana.\n\nSi es un error, cancela y corrige la fecha de la venta.\n\n¿Registrar de todos modos?`)) return false;
+    if(!confirm(`${fechaVenta} es ${dn} y ${marca()} no abre fin de semana.\n\nSi es un error, cancela y corrige la fecha de la venta.\n\n¿Registrar de todos modos?`)) return false;
   }
   // ── Guarda 2: ticket idéntico recién cobrado ──
   // Mismo carrito, mismo total, mismo método en menos de 45 s casi
@@ -13807,7 +13860,7 @@ function escposTicket(v){
   const NL=()=>push(10);
   push(0x1B,0x40);
   push(0x1B,0x61,1);
-  push(0x1D,0x21,0x11); txt(CFG.negocio||'El Huerto'); NL();
+  push(0x1D,0x21,0x11); txt(negocioTicket()); NL();
   push(0x1D,0x21,0x00);
   txt(`${v.ticket}  ${v.fecha} ${v.hora}`); NL();
   txt('----------------------------'); NL();
@@ -14103,7 +14156,7 @@ function renderReneeCard(){
 }
 window.copiarPedidoRenee=async()=>{
   const P=pedidoRenee().filter(x=>x.pedir>0);
-  const txt=`Hola Grace, el pedido de El Huerto:\n`+P.map(x=>`• ${x.pedir} pan con queso de ${x.sabor.toLowerCase()}`).join('\n')+`\nTotal: ${P.reduce((s,x)=>s+x.pedir,0)} panes. ¡Gracias!`;
+  const txt=`Hola Grace, el pedido de ${marca()}:\n`+P.map(x=>`• ${x.pedir} pan con queso de ${x.sabor.toLowerCase()}`).join('\n')+`\nTotal: ${P.reduce((s,x)=>s+x.pedir,0)} panes. ¡Gracias!`;
   try{ await navigator.clipboard.writeText(txt); toast('Pedido copiado: pégalo en WhatsApp',3000); }
   catch(e){ prompt('Copia el pedido:',txt); }
 };
@@ -15131,7 +15184,7 @@ window.activarAvisos=async()=>{
     renderDashboard();
   }catch(e){toast('No se pudieron activar: '+(e.message||e),5000,'error');}
 };
-window.probarAviso=()=>{avisarDueno('Prueba de El Huerto','Así te van a llegar los cierres de caja y las salidas de efectivo.','prueba');toast('Enviado: debe llegarte en unos segundos',3000);};
+window.probarAviso=()=>{avisarDueno('Prueba de '+marca(),'Así te van a llegar los cierres de caja y las salidas de efectivo.','prueba');toast('Enviado: debe llegarte en unos segundos',3000);};
 
 window.retiroSuma=()=>{
   const t=denomSuma(leerDenom('.ret-bill','ret-monedas'));
@@ -15609,7 +15662,7 @@ window.enviarResumenCorteWA=corte=>{
     if(abiertas) s+=`\n  ${abiertas} orden(es) quedaron SIN entregar`;
     return s;
   })();
-  const msg=`*CORTE DE CAJA — El Huerto*\n${corte.fecha} · ${corte.hora}\nCerró: ${corte.cerroNombres?.join(' y ')||corte.realizadoPor}\n\n*Ventas reales: ${fmt(corte.ventasTotalReal)}*\n  Efectivo: ${fmt(corte.ventasEfReal)}\n  Tarjeta: ${fmt(corte.ventasTcReal)}\n  Tickets: ${corte.numVentas}\n\n${sem}\n  Esperado: ${fmt(corte.esperado)} · Contado: ${fmt(corte.contado)}${(corte.propinas||0)>0?`\n  Propinas tarjeta: ${fmt(corte.propinas)} (aparte de ventas)`:''}${(corte.comisionTc||0)>0?`\n  Comisión MP: −${fmt(corte.comisionTc)} · deposita ${fmt(corte.depositoMp)}`:''}${corte.nota?`\n  Motivo: ${corte.nota}`:''}${cocina}\n\nTop del día:\n${top||'  —'}`;
+  const msg=`*CORTE DE CAJA · ${marca()}*\n${corte.fecha} · ${corte.hora}\nCerró: ${corte.cerroNombres?.join(' y ')||corte.realizadoPor}\n\n*Ventas reales: ${fmt(corte.ventasTotalReal)}*\n  Efectivo: ${fmt(corte.ventasEfReal)}\n  Tarjeta: ${fmt(corte.ventasTcReal)}\n  Tickets: ${corte.numVentas}\n\n${sem}\n  Esperado: ${fmt(corte.esperado)} · Contado: ${fmt(corte.contado)}${(corte.propinas||0)>0?`\n  Propinas tarjeta: ${fmt(corte.propinas)} (aparte de ventas)`:''}${(corte.comisionTc||0)>0?`\n  Comisión MP: −${fmt(corte.comisionTc)} · deposita ${fmt(corte.depositoMp)}`:''}${corte.nota?`\n  Motivo: ${corte.nota}`:''}${cocina}\n\nTop del día:\n${top||'  —'}`;
   const msgBilletes=corte.denomDif&&Object.keys(corte.denomDif).length?`\n\n*Billetes:* ${denomDifTxt(corte.denomDif)}`:'';
   window.open(`https://wa.me/${num}?text=${encodeURIComponent(msg+msgBilletes)}`,'_blank');
   toast('Resumen del corte listo en WhatsApp — solo toca enviar',3500);
@@ -17118,7 +17171,7 @@ function renderClientes(){
       const tarjeta=nomN.length>=3?(D.lealtad||[]).find(l=>normInvNombre(l.nombre||'')===nomN&&l.tel):null;
       const tel=((c.cliente.match(/\d[\d\s-]{8,}\d/)||[''])[0]||tarjeta?.tel||'').replace(/\D/g,'');
       const nom=c.cliente.replace(/\d[\d\s-]{8,}\d/,'').trim().split(/\s+/)[0]||'';
-      const msg=`¡Hola${nom?' '+nom:''}! Te extrañamos en El Huerto.${fav?` Tu ${fav} te está esperando`:''} — pásate esta semana.`;
+      const msg=`¡Hola${nom?' '+nom:''}! Te extrañamos en ${marca()}.${fav?` Tu ${fav} te está esperando`:''} — pásate esta semana.`;
       return `<div class="sr" style="align-items:center;"><span style="font-size:12.5px;"><b>${esc(c.cliente)}</b>
         <div style="font-size:11px;color:var(--text3);">${c.visitas} visitas · ${fmt(c.total)} · hace ${dias(c.ultima)} días${fav?' · le gusta '+esc(fav):''}</div></span>
         ${tel.length>=10?`<a class="btn bp bxs" target="_blank" rel="noopener" href="https://wa.me/52${tel.slice(-10)}?text=${encodeURIComponent(msg)}">WhatsApp</a>`:'<span style="font-size:10.5px;color:var(--text3);">sin teléfono</span>'}</div>`;}).join('')}
@@ -17241,7 +17294,7 @@ window.asignarProvOC=async(id,nombre)=>{
 function textoOrdenCompra(oc){
   const lineas=oc.items.map(i=>`• ${i.cantidad} ${i.unidad} — ${i.nombre}`).join('\n');
   return `Hola${oc.proveedor?' '+oc.proveedor:''}, buen día \n`+
-    `Le escribo de *El Huerto* (Ciudad UP).\n\n`+
+    `Le escribo de *${marca()}* (Ciudad UP).\n\n`+
     `¿Me puede apartar lo siguiente?\n${lineas}\n\n`+
     `Orden del ${fmtFecha(oc.fecha)}. Gracias.`;
 }
@@ -17775,7 +17828,13 @@ function perfilSemana(){
   const p=t>=50?n.map(x=>x/t):[0.2,0.2,0.2,0.2,0.2];
   _perfilMemo={llave,p}; return p;
 }
+// v16.02: si el insumo tiene presentación (inv.paquete = lo que trae
+// cada paquete o caja, en la unidad del insumo), la orden sale en
+// paquetes enteros: "3 paq de 250 g" en lugar de "0.7 kg".
+const etqPaquete=inv=>`paq de ${cantTxt(Number(inv.paquete),inv.unit)}`;
 function enUnidadDeCompra(inv,q){
+  const pq=Number(inv?.paquete);
+  if(pq>0) return {q:Math.max(0,Math.ceil(q/pq-1e-9)),u:etqPaquete(inv),factor:pq,paquete:true};
   const u=normUnit(inv.unit);
   if(u==='g') return {q:Math.ceil(q/500)*0.5,u:'kg',factor:1000};
   if(u==='ml') return {q:Math.ceil(q/500)*0.5,u:'L',factor:1000};
@@ -17881,6 +17940,7 @@ function _surtidoSugerido(){
     const inv=D.inventario.find(i=>String(i.id)===id); if(!inv) continue;
     if(inv.catOf==='equipo'||inv.noContar) continue;
     if(inv.noComprar){ quitados.push(inv); continue; }
+    try{ if(vaEnPedidoConjunto(inv)) continue; }catch(e){}
     const real=consumoRealSemanal(inv,idx), receta=porSemana[id]??null, comp=compra[id]??null;
     // Manda el conteo (lo que de verdad se fue); si no hay suficientes
     // conteos, la receta; si tampoco, lo que se compra por semana.
@@ -17913,7 +17973,7 @@ function _surtidoSugerido(){
       if(b.q>0){ c=a; reponer={q:b.q,u:b.u,factor:b.factor,dia:DIA_REPO[vida],costo:inv.precio>0?r2(b.q*b.factor*inv.precio):null}; }
     }
     if(!(c.q>0)&&!reponer) continue;
-    const fila={inv,sem:r2(sem),base,real,receta,comp,hay:r2(hay),comprar:c.q,u:c.u,factor:c.factor,vida,reponer,
+    const fila={inv,sem:r2(sem),base,real,receta,comp,hay:r2(hay),comprar:c.q,u:c.u,factor:c.factor,paquete:!!c.paquete,vida,reponer,
       prov:proveedorDe(inv,idx),costo:inv.precio>0?r2(c.q*c.factor*inv.precio):null};
     // Ningún insumo de la semana cuesta más de $5,000: es un conteo con
     // la unidad equivocada. Se aparta para revisar, no se compra.
@@ -17934,6 +17994,21 @@ const porProveedor=S=>{const m={}; S.filas.filter(f=>f.comprar>0).forEach(f=>(m[
 // Reposición entre semana, agrupada por día
 const porDiaRepo=S=>{const m={}; S.filas.filter(f=>f.reponer).forEach(f=>(m[f.reponer.dia]??=[]).push(f));
   return DIA_REPO.filter(d=>m[d]).map(d=>[d,m[d]]);};
+window.surtidoPaquete=async id=>{
+  const inv=D.inventario.find(i=>String(i.id)===String(id)); if(!inv) return;
+  const un=normUnit(inv.unit||''), nom=un==='g'?'gramos':un==='ml'?'mililitros':(inv.unit||'piezas');
+  const r=prompt(`${inv.nombre}\n¿Cuántos ${nom} trae cada paquete o caja que compras?\n(ej. 250 para una caja de 250 g, 100 para un paquete de 100 vasos · vacío: se compra suelto)`,Number(inv.paquete)>0?inv.paquete:'');
+  if(r==null) return;
+  const t=String(r).trim().replace(',','.'), v=parseFloat(t);
+  if(t!==''&&!(v>0)){toast('Cantidad inválida',2400,'warn');return;}
+  const upd={...inv,paquete:t===''?null:v};
+  await fsSet('inventario',upd);
+  const ix=D.inventario.findIndex(i=>i.id===inv.id); if(ix>=0) D.inventario[ix]=upd;
+  _surtidoMemo=null;
+  logAudit('presentacion_compra',{insumo:inv.nombre,paquete:upd.paquete?`${v} ${inv.unit}`:'suelto'});
+  toast(`${inv.nombre}: ${upd.paquete?'se compra en '+etqPaquete(upd):'se compra suelto'}`,2800);
+  renderInv();
+};
 window.surtidoVida=async id=>{
   const inv=D.inventario.find(i=>String(i.id)===String(id)); if(!inv) return;
   const act=vidaUtil(inv);
@@ -17953,7 +18028,7 @@ window.surtidoVida=async id=>{
 };
 window.surtidoCopiar=async()=>{
   const S=surtidoSugerido();
-  const txt=`*Orden de compra El Huerto* — semana del ${getMonday(hoyOperativo())}\n`+
+  const txt=`*Orden de compra ${marca()}*, semana del ${getMonday(hoyOperativo())}\n`+
     porProveedor(S).map(([prov,arr])=>`\n*${prov}*\n`+arr.map(f=>`- ${f.inv.nombre}: ${fmtCant(f.comprar,f.u)}`).join('\n')).join('\n')+
     (porDiaRepo(S).length?`\n\n*Reponer entre semana* (lo que caduca antes del viernes)\n`+porDiaRepo(S).map(([d,arr])=>`_${d}_: `+arr.map(f=>`${f.inv.nombre} ${fmtCant(f.reponer.q,f.reponer.u)}`).join(' · ')).join('\n'):'')+
     `\n\n≈ ${fmt(S.total)} el sábado${S.totalRepo?` + ${fmt(S.totalRepo)} entre semana`:''} (a los últimos precios)`;
@@ -17978,7 +18053,7 @@ window.ordenCompraPDF=()=>{
   if(!S.filas.length){toast('No hay nada que surtir',2200);return;}
   const doc=new J(); const W=doc.internal.pageSize.getWidth();
   doc.setFont('helvetica','bold');doc.setFontSize(15);doc.setTextColor(26,46,24);
-  doc.text('EL HUERTO — ORDEN DE COMPRA',W/2,15,{align:'center'});
+  doc.text(marcaMay()+' · ORDEN DE COMPRA',W/2,15,{align:'center'});
   doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.setTextColor(110);
   doc.text(`Semana del ${getMonday(hoyOperativo())} · generada ${today()} · consumo real de los conteos (${S.desde} a ${S.hasta}) + 10% − lo que hay`,W/2,21,{align:'center'});
   doc.setDrawColor(126,200,80);doc.setLineWidth(.6);doc.line(14,24,W-14,24);
@@ -18016,7 +18091,7 @@ window.ordenCompraPDF=()=>{
   doc.text(`TOTAL SÁBADO: ${fmt(S.total)}${S.totalRepo?`   ·   ENTRE SEMANA: ${fmt(S.totalRepo)}`:''}          PAGADO: $__________`,14,y+4);
   doc.setFont('helvetica','normal');doc.setFontSize(7);doc.setTextColor(150);
   doc.text('Al volver: registra cada ticket en Compras (o mándaselo a Claude) para que el inventario y los costos se actualicen.',W/2,doc.internal.pageSize.getHeight()-8,{align:'center'});
-  doc.save(`ElHuerto_OrdenCompra_${getMonday(hoyOperativo())}.pdf`);
+  doc.save(`${marcaPlano()}_OrdenCompra_${getMonday(hoyOperativo())}.pdf`);
   logAudit('orden_compra_pdf',{semana:getMonday(hoyOperativo()),articulos:S.filas.length,total:S.total});
   toast('Orden de compra descargada',3000);
 };
@@ -18029,9 +18104,14 @@ window.surtidoACompras=()=>{
   let n=0;
   for(const f of S.filas){
     if(!(f.comprar>0)||ya.has(String(f.inv.id))) continue;
-    const precio=f.inv.precio>0?r2(f.inv.precio*f.factor):'';
-    const imp=precio===''?'':(f.comprar*precio).toFixed(2);
-    MC.items.push({invId:f.inv.id,nombre:f.inv.nombre,unit:f.u,qty:String(f.comprar),precio:precio===''?'':String(precio),importe:imp});
+    let qty=f.comprar, unit=f.u, fac=f.factor;
+    if(f.paquete){ // paquetes → kg, L o piezas, para que entren al inventario
+      const tot=f.comprar*f.factor, un=normUnit(f.inv.unit);
+      if(un==='g'||un==='ml'){ qty=r2(tot/1000); unit=un==='g'?'kg':'L'; fac=1000; } else { qty=r2(tot); unit=f.inv.unit; fac=1; }
+    }
+    const precio=f.inv.precio>0?r2(f.inv.precio*fac):'';
+    const imp=precio===''?'':(qty*precio).toFixed(2);
+    MC.items.push({invId:f.inv.id,nombre:f.inv.nombre,unit,qty:String(qty),precio:precio===''?'':String(precio),importe:imp});
     n++;
   }
   mcSave(); go('mercado'); renderMercado();
@@ -18482,7 +18562,7 @@ window.cuadrePDF=()=>{
   const cant=(f,v)=>cantTxt(v,f.inv.unit);
   // Portada
   doc.setFont('helvetica','bold');doc.setFontSize(16);doc.setTextColor(...verde);
-  doc.text('El Huerto · Reporte de inventario',14,17);
+  doc.text(marca()+' · Reporte de inventario',14,17);
   doc.setFont('helvetica','normal');doc.setFontSize(9.5);doc.setTextColor(...gris);
   doc.text(`${C.txt}: ${fmtFecha(C.desde)} al ${fmtFecha(C.hasta)} · generado el ${fmtFecha(today())}`,14,23);
   doc.setDrawColor(126,200,80);doc.setLineWidth(.6);doc.line(14,26,W-14,26);
@@ -18527,19 +18607,116 @@ window.cuadrePDF=()=>{
   else nota('Nada pendiente: todo lo vendido, comprado y contado cuadra.',y+2);
   const n=doc.getNumberOfPages();
   for(let i=1;i<=n;i++){ doc.setPage(i); doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(150);
-    doc.text(`El Huerto · Reporte de inventario · página ${i} de ${n}`,W/2,H-8,{align:'center'}); }
-  doc.save(`ElHuerto_Inventario_${C.desde}_${C.hasta}.pdf`);
+    doc.text(`${marca()} · Reporte de inventario · página ${i} de ${n}`,W/2,H-8,{align:'center'}); }
+  doc.save(`${marcaPlano()}_Inventario_${C.desde}_${C.hasta}.pdf`);
   logAudit('reporte_inventario_pdf',{desde:C.desde,hasta:C.hasta,dif:T.dif,articulos:C.filas.length});
   toast('Reporte de inventario descargado',3000);
 };
+// ══ PEDIDO CONJUNTO DE DESECHABLES (v16.02 · 26-nov) ══════════
+// Del proyecto de IO: los desechables no caducan, se venden parejo y
+// van al mismo proveedor. En lugar de pedirlos cada semana (44 veces al
+// año), un solo pedido cada T* semanas con la cantidad de cada uno:
+//   T* = √(2S / Σ Dᵢ·Hᵢ)   S = costo de ir a comprar · H = 25% anual
+// Se acota entre 2 y 12 semanas (espacio en bodega). Si algo baja de su
+// punto de reorden antes de tiempo, se pide ya, aunque no toque.
+// La fecha del último pedido sale sola de las compras (el día en que
+// entraron 3 o más desechables) o de "Ya lo pedí".
+const DESECH_SEMANAS_ANIO=44;
+let _desechMemo=null;
+function pedidoDesechables(){
+  if(D.pedidoDesechables?.apagado) return null;
+  const C=controlInv();
+  const llave=[C===(_desechMemo&&_desechMemo.C)?1:0,today(),D.gastos.length,(D.pedidoDesechables?.ult)||''].join('|');
+  if(_desechMemo&&_desechMemo.llave===llave) return _desechMemo.r;
+  const items=Object.values(C.porId).filter(f=>f.inv.catOf==='desechables'&&f.precio>0&&f.d>0&&!f.inv.noComprar);
+  if(items.length<2){ _desechMemo={C,llave,r:null}; return null; }
+  const dSem=DIAS_OPERACION.length||5, S=CTRL.costoPedido;
+  const DH=items.reduce((s,f)=>s+f.d*dSem*DESECH_SEMANAS_ANIO*f.precio*CTRL.tasaAnual,0);
+  const Tanios=Math.sqrt(2*S/DH);
+  const semanas=Math.min(12,Math.max(2,Math.round(Tanios*DESECH_SEMANAS_ANIO)));
+  const diasCiclo=semanas*dSem;
+  const filas=items.map(f=>{
+    const meta=f.d*diasCiclo+(f.ss||0), falta=Math.max(0,meta-f.hay);
+    const c=enUnidadDeCompra(f.inv,falta);
+    return {inv:f.inv,d:f.d,hay:f.hay,rop:f.rop,meta,comprar:c.q,u:c.u,factor:c.factor,paquete:!!c.paquete,
+      costo:r2(c.q*c.factor*f.precio),bajo:f.hay<=f.rop};
+  }).sort((a,b)=>a.inv.nombre.localeCompare(b.inv.nombre));
+  // Último pedido: el día más reciente en que entraron 3+ desechables
+  const ids=new Set(items.map(f=>String(f.inv.id))), porDia={};
+  const idx=indiceCompras();
+  for(const id of ids) for(const c of (idx[id]||[])) (porDia[c.f]??=new Set()).add(id);
+  const auto=Object.entries(porDia).filter(([,set])=>set.size>=3).map(([f])=>f).sort().pop()||null;
+  const manual=D.pedidoDesechables?.ult||null;
+  const ult=[auto,manual].filter(Boolean).sort().pop()||null;
+  const prox=ult?addDiasISO(ult,semanas*7):today();
+  const urgentes=filas.filter(x=>x.bajo);
+  const r={semanas,filas,ult,prox,urgentes,toca:prox<=today(),
+    total:r2(filas.reduce((s,x)=>s+(x.comprar>0?x.costo:0),0)),
+    pedidosAnio:Math.round(DESECH_SEMANAS_ANIO/semanas*10)/10,ids};
+  _desechMemo={C,llave,r}; return r;
+}
+// ¿Este artículo va en el pedido conjunto y no en la orden de la semana?
+function vaEnPedidoConjunto(inv){
+  const P=pedidoDesechables(); if(!P||!P.ids.has(String(inv.id))) return false;
+  const f=P.filas.find(x=>String(x.inv.id)===String(inv.id));
+  return !(f&&f.bajo);   // si ya está por acabarse, va en la orden de la semana
+}
+function renderDesechablesCard(){
+  let P=null; try{ P=pedidoDesechables(); }catch(e){ return ''; }
+  if(!P) return '';
+  const estado=P.toca?`<b style="color:var(--red);">Toca hacer el pedido</b>`:`Siguiente pedido: <b>${fmtFecha(P.prox)}</b>`;
+  return `<div class="card" style="margin-bottom:12px;">
+    <div class="sh"><span class="ct" style="margin-bottom:0;">Desechables: un pedido cada ${P.semanas} semanas</span>
+      <div style="display:flex;gap:5px;flex-wrap:wrap;">
+        <button class="btn bp bsm" onclick="desechablesACompras()">Pasar a Compras</button>
+        <button class="btn bs bsm" onclick="desechablesPedido()">Ya lo pedí</button></div></div>
+    <p style="font-size:11.5px;color:var(--text3);margin:4px 0 8px;">Vasos, tapas, popotes, bolsas y bowls se piden juntos: unas ${P.pedidosAnio} veces al año en lugar de cada semana. ${estado}${P.ult?` · último pedido ${fmtFecha(P.ult)}`:''}. Si algo baja de su punto de reorden antes, se pide en la orden de la semana.</p>
+    <div style="overflow-x:auto;"><table class="tbl" style="font-size:12px;"><thead><tr><th>Artículo</th><th style="text-align:right;">Se usa al día</th><th style="text-align:right;">Hay</th><th style="text-align:right;">Pedir si baja de</th><th style="text-align:right;">Pedir</th><th style="text-align:right;">Aprox.</th></tr></thead>
+    <tbody>${P.filas.map(x=>`<tr><td>${esc(x.inv.nombre)}${x.bajo?' <span class="badge xr">pedir ya</span>':''}</td>
+      <td class="mono" style="text-align:right;">${cantTxt(x.d,x.inv.unit)}</td>
+      <td class="mono" style="text-align:right;">${cantTxt(x.hay,x.inv.unit)}</td>
+      <td class="mono" style="text-align:right;">${cantTxt(x.rop,x.inv.unit)}</td>
+      <td class="mono fw7" style="text-align:right;">${x.comprar>0?fmtCant(x.comprar,x.u):'nada'}</td>
+      <td class="mono" style="text-align:right;">${x.comprar>0?fmt(x.costo):''}</td></tr>`).join('')}</tbody></table></div>
+    <div style="font-size:12px;margin-top:6px;text-align:right;">Total aprox. <b>${fmt(P.total)}</b></div>
+  </div>`;
+}
+window.desechablesPedido=async()=>{
+  const ok=await escrituraOk(setDoc(doc(db,'sistema','pedidoDesechables'),{ult:today()},{merge:true}));
+  if(ok===false) return;
+  D.pedidoDesechables={...(D.pedidoDesechables||{}),ult:today()}; _desechMemo=null; _surtidoMemo=null;
+  logAudit('pedido_desechables',{fecha:today()});
+  toast('Pedido de desechables anotado: el siguiente sale solo',3000);
+  renderInv();
+};
+window.desechablesACompras=()=>{
+  const P=pedidoDesechables(); if(!P) return;
+  const ya=new Set(MC.items.map(x=>String(x.invId))); let n=0;
+  for(const x of P.filas){
+    if(!(x.comprar>0)||ya.has(String(x.inv.id))) continue;
+    let qty=x.comprar, unit=x.u, fac=x.factor;
+    if(x.paquete){ qty=r2(x.comprar*x.factor); unit=x.inv.unit; fac=1; }
+    const precio=x.inv.precio>0?r2(x.inv.precio*fac):'';
+    MC.items.push({invId:x.inv.id,nombre:x.inv.nombre,unit,qty:String(qty),precio:precio===''?'':String(precio),importe:precio===''?'':(qty*precio).toFixed(2)});
+    n++;
+  }
+  mcSave(); go('mercado'); renderMercado();
+  toast(`${n} desechable${n===1?'':'s'} en tu lista de compras`,3500);
+};
+function escucharPedidoDesechables(){
+  _unsubs.push(onSnapshot(doc(db,'sistema','pedidoDesechables'),sn=>{
+    D.pedidoDesechables=sn.data()||{}; _desechMemo=null; _surtidoMemo=null;
+  },e=>console.warn('desechables:',e?.code||e)));
+}
 function renderSurtidoCard(){
   const S=surtidoSugerido();
   if(!S.filas.length&&!S.revisar.length) return '';
   const etq={conteo:'conteo',receta:'receta',tickets:'tickets'};
   const provs={}; S.filas.forEach(f=>(provs[f.prov]??=[]).push(f));
+  const paqBtn=f=>` <button class="btn bs bxs" style="padding:1px 6px;font-size:10px;" title="Cómo se compra: cuánto trae cada paquete o caja" onclick="surtidoPaquete(${JSON.stringify(String(f.inv.id)).replace(/"/g,'&quot;')})">${Number(f.inv.paquete)>0?etqPaquete(f.inv):'por paquete'}</button>`;
   const vidaBtn=f=>(CTRL_PERECE.has(f.inv.catOf)||f.vida)?` <button class="btn bs bxs" style="padding:1px 6px;font-size:10px;" title="Días que dura desde el lunes (${vidaFuente(f.inv)})" onclick="surtidoVida(${JSON.stringify(String(f.inv.id)).replace(/"/g,'&quot;')})">${f.vida?`dura ${f.vida} d`:'dura la semana'}${vidaFuente(f.inv)==='medida'?' · medido':''}</button>`:'';
   const filas=Object.entries(provs).map(([prov,arr])=>`<tr><td colspan="9" style="background:var(--surface2);font-weight:700;font-size:12px;">${esc(prov)} <span style="font-weight:400;color:var(--text3);">· ≈ ${fmt(r2(arr.reduce((a,f)=>a+(f.costo||0),0)))} el sábado</span></td></tr>`+
-    arr.map(f=>`<tr><td>${esc(f.inv.nombre)}${vidaBtn(f)}</td>
+    arr.map(f=>`<tr><td>${esc(f.inv.nombre)}${vidaBtn(f)}${paqBtn(f)}</td>
       <td class="mono" style="text-align:right;">${enCompra(f,f.sem)} <span style="font-size:9.5px;color:var(--text3);">${etq[f.base]||''}</span></td>
       <td class="mono" style="text-align:right;color:var(--text3);">${enCompra(f,f.receta)}</td>
       <td class="mono" style="text-align:right;color:var(--text3);">${enCompra(f,f.comp)}</td>
@@ -19329,6 +19506,7 @@ function renderInvDashboard(){
   }
 
   html+=renderSurtidoCard();
+  html+=renderDesechablesCard();
   html+=renderReneeCard();
   // La merma de la semana se mudó a la pestaña Cuadre (v15.98)
 
@@ -19627,7 +19805,7 @@ window.analizarImagen=async()=>{
         max_tokens:2048,
         messages:[{role:'user',content:[
           {type:'image',source:{type:'base64',media_type:mediaType,data:base64}},
-          {type:'text',text:`Analiza esta imagen de inventario/factura/lista de productos de un negocio de comida saludable llamado "El Huerto" que vende smoothies, açaí bowls, paninis, cafés, etc.
+          {type:'text',text:`Analiza esta imagen de inventario/factura/lista de productos de un negocio de comida saludable llamado "${marca()}" que vende smoothies, açaí bowls, paninis, cafés, etc.
 
 Extrae TODOS los productos visibles con su cantidad y unidad. Las categorías válidas son: frutas, verduras, lacteos, granos, proteinas, bebidas, salsas, limpieza, empaque, otros.
 
@@ -19808,7 +19986,7 @@ window.registroAsistenciaPDF=()=>{
     doc.text('Documento conservado por el patrón conforme a los Arts. 784 fracc. VII y 804 fracc. III de la Ley Federal del Trabajo',W/2,24,{align:'center'});
     doc.setDrawColor(126,200,80);doc.setLineWidth(.7);doc.line(14,28,W-14,28);
     doc.setFontSize(9.5);doc.setTextColor(40);
-    doc.setFont('helvetica','bold');doc.text('Patrón:',14,36);doc.setFont('helvetica','normal');doc.text(`${CFG.negocio||'El Huerto'}${CFG.rfc?'  ·  RFC: '+CFG.rfc:''}`,32,36);
+    doc.setFont('helvetica','bold');doc.text('Patrón:',14,36);doc.setFont('helvetica','normal');doc.text(`${negocioTicket()}${CFG.rfc?'  ·  RFC: '+CFG.rfc:''}`,32,36);
     doc.setFont('helvetica','bold');doc.text('Centro de trabajo:',14,42);doc.setFont('helvetica','normal');doc.text('Universidad Panamericana — Ciudad UP',48,42);
     doc.setFont('helvetica','bold');doc.text('Trabajador(a):',14,48);doc.setFont('helvetica','normal');doc.text(`${e.nombre}  ·  ${e.rol||''}`,42,48);
     doc.setFont('helvetica','bold');doc.text('Periodo:',14,54);doc.setFont('helvetica','normal');doc.text(`Semana del ${wd7[0]} al ${wd7[6]}`,32,54);
@@ -19854,10 +20032,10 @@ window.registroAsistenciaPDF=()=>{
     doc.text('Firma del patrón o representante',W-55,y+5,{align:'center'});
     doc.setFontSize(7.5);doc.setTextColor(130);
     doc.text(`${e.nombre}`,55,y+10,{align:'center'});
-    doc.text(`${CFG.negocio||'El Huerto'}`,W-55,y+10,{align:'center'});
+    doc.text(`${negocioTicket()}`,W-55,y+10,{align:'center'});
     // Pie
     doc.setFontSize(7);doc.setTextColor(150);
-    doc.text(`Generado por el sistema El Huerto el ${today()} · registros del reloj checador digital · página ${ix+1}`,W/2,doc.internal.pageSize.getHeight()-8,{align:'center'});
+    doc.text(`Generado por el sistema ${marca()} el ${today()} · registros del reloj checador digital · página ${ix+1}`,W/2,doc.internal.pageSize.getHeight()-8,{align:'center'});
   });
   doc.save(`Registro_Asistencia_${mon}.pdf`);
   logAudit('registro_asistencia_pdf',{semana:mon,empleados:empsActivos().map(e=>e.nombre)});
@@ -22206,7 +22384,7 @@ window.excelVentasDia=()=>{
   const wb=XLSX.utils.book_new();
   // Hoja 1: Resumen del día
   const ws1=XLSX.utils.aoa_to_sheet([
-    ['El Huerto — Resumen del Día'],
+    [marca()+' · Resumen del día'],
     [`Fecha: ${fd}`],
     [`Generado: ${today()}`],
     [],
@@ -22244,7 +22422,7 @@ window.excelVentasDia=()=>{
     ...Object.values(horaMap).sort((a,b)=>a.hora.localeCompare(b.hora)).map(r=>[r.hora,r.ventas,r.total])
   ]);
   XLSX.utils.book_append_sheet(wb,ws3,'Por Hora');
-  XLSX.writeFile(wb,`ElHuerto_Ventas_${fd}.xlsx`);
+  XLSX.writeFile(wb,`${marcaPlano()}_Ventas_${fd}.xlsx`);
   toast(`Excel descargado: ${fd}`);
 };
 
@@ -22257,7 +22435,7 @@ window.excelVentasPorProducto=()=>{
   const wb=XLSX.utils.book_new();
   // Sheet 1: Por producto
   const ws1Data=[
-    ['El Huerto — Ventas por Producto'],
+    [marca()+' · Ventas por producto'],
     [`Período: ${label}`],
     [`Generado: ${today()}`],
     [],
@@ -22285,7 +22463,7 @@ window.excelVentasPorProducto=()=>{
   ]);
   ws3['!cols']=[{wch:12},{wch:18},{wch:18},{wch:10},{wch:12},{wch:12},{wch:25}];
   XLSX.utils.book_append_sheet(wb,ws3,'Gastos');
-  XLSX.writeFile(wb,`ElHuerto_Ventas_${p}_${today()}.xlsx`);
+  XLSX.writeFile(wb,`${marcaPlano()}_Ventas_${p}_${today()}.xlsx`);
   toast('Excel descargado');
 };
 
@@ -22302,7 +22480,7 @@ window.pdfVentasPorProducto=()=>{
   const W=doc.internal.pageSize.getWidth();
   doc.setFillColor(11,20,9); doc.rect(0,0,W,28,'F');
   doc.setTextColor(126,200,80); doc.setFontSize(20); doc.setFont('helvetica','bold');
-  doc.text('El Huerto',14,14);
+  doc.text(marca(),14,14);
   doc.setFontSize(10); doc.setFont('helvetica','normal');
   doc.setTextColor(232,201,106); doc.text('Reporte de Ventas por Producto',14,22);
   doc.setTextColor(200,200,200); doc.text(`Período: ${label}`,W-14,14,{align:'right'});
@@ -22318,8 +22496,8 @@ window.pdfVentasPorProducto=()=>{
   const td2=[...top.map((pr,i)=>[i+1,pr.nombre,pr.qty,fmt(pr.total),(ingT>0?Math.round(pr.total/ingT*100):0)+'%']),['','TOTAL',top.reduce((s,p)=>s+p.qty,0),fmt(ingT),'100%']];
   doc.autoTable({startY:y,head:[['#','Producto','Cant.','Total','%']],body:td2,theme:'grid',headStyles:{fillColor:[11,20,9],textColor:[126,200,80],fontStyle:'bold',fontSize:9},bodyStyles:{fontSize:8.5,textColor:[220,220,220],fillColor:[18,32,16]},alternateRowStyles:{fillColor:[24,40,22]},columnStyles:{0:{cellWidth:8,halign:'center'},1:{cellWidth:80},2:{cellWidth:16,halign:'right'},3:{cellWidth:28,halign:'right'},4:{cellWidth:16,halign:'right'}},margin:{left:14,right:14},didParseCell:(d)=>{if(d.row.index===td2.length-1){d.cell.styles.fillColor=[11,30,9];d.cell.styles.textColor=[232,201,106];d.cell.styles.fontStyle='bold';}}});
   const pc=doc.internal.getNumberOfPages();
-  for(let i=1;i<=pc;i++){doc.setPage(i);doc.setFontSize(7);doc.setTextColor(80,80,80);doc.setFont('helvetica','normal');doc.text(`El Huerto — ${label} — Pág ${i}/${pc}`,W/2,doc.internal.pageSize.getHeight()-8,{align:'center'});}
-  doc.save(`ElHuerto_Productos_${today()}.pdf`);
+  for(let i=1;i<=pc;i++){doc.setPage(i);doc.setFontSize(7);doc.setTextColor(80,80,80);doc.setFont('helvetica','normal');doc.text(`${marca()} · ${label} · Pág ${i}/${pc}`,W/2,doc.internal.pageSize.getHeight()-8,{align:'center'});}
+  doc.save(`${marcaPlano()}_Productos_${today()}.pdf`);
   toast('PDF descargado');
 };
 
@@ -22350,7 +22528,7 @@ window.pdfDashboard=()=>{
   let y=20;
   // Header
   doc.setFillColor(11,20,9); doc.rect(0,0,W,32,'F');
-  doc.setTextColor(126,200,80); doc.setFontSize(22); doc.setFont('helvetica','bold'); doc.text('El Huerto',14,14);
+  doc.setTextColor(126,200,80); doc.setFontSize(22); doc.setFont('helvetica','bold'); doc.text(marca(),14,14);
   doc.setFontSize(12); doc.setTextColor(232,201,106); doc.text('Dashboard — Reporte Completo',14,23);
   doc.setFontSize(9); doc.setTextColor(180,180,180); doc.setFont('helvetica','normal');
   doc.text(`Período: ${label}  |  Generado: ${today()}`,W-14,14,{align:'right'});
@@ -22393,8 +22571,8 @@ window.pdfDashboard=()=>{
   // Gastos
   if(gastos.length>0){if(y>220){doc.addPage();y=20;}doc.setTextColor(232,122,106);doc.setFontSize(11);doc.setFont('helvetica','bold');doc.text('Detalle de Gastos',14,y);y+=4;doc.autoTable({startY:y,head:[['Fecha','Categoría','Proveedor','Método','Monto']],body:[...gastos.map(g=>[g.fecha,catL[g.cat]||g.cat,g.prov||'—',g.metodo,fmt(g.monto)]),['','','','TOTAL',fmt(gasT)]],theme:'grid',headStyles:{fillColor:[11,20,9],textColor:[232,122,106],fontStyle:'bold',fontSize:9},bodyStyles:{fontSize:8.5,textColor:[220,220,220],fillColor:[18,32,16]},alternateRowStyles:{fillColor:[24,40,22]},margin:{left:14,right:14},didParseCell:(d)=>{if(d.row.index===gastos.length){d.cell.styles.fillColor=[11,30,9];d.cell.styles.textColor=[232,201,106];d.cell.styles.fontStyle='bold';}}});}
   // Footer
-  const pc=doc.internal.getNumberOfPages();for(let i=1;i<=pc;i++){doc.setPage(i);doc.setFontSize(7);doc.setTextColor(80,80,80);doc.setFont('helvetica','normal');doc.text(`El Huerto — ${label} — Pág ${i}/${pc}`,W/2,doc.internal.pageSize.getHeight()-8,{align:'center'});}
-  doc.save(`ElHuerto_Dashboard_${p}_${today()}.pdf`);
+  const pc=doc.internal.getNumberOfPages();for(let i=1;i<=pc;i++){doc.setPage(i);doc.setFontSize(7);doc.setTextColor(80,80,80);doc.setFont('helvetica','normal');doc.text(`${marca()} · ${label} · Pág ${i}/${pc}`,W/2,doc.internal.pageSize.getHeight()-8,{align:'center'});}
+  doc.save(`${marcaPlano()}_Dashboard_${p}_${today()}.pdf`);
   toast('Dashboard PDF descargado');
 };
 
@@ -22408,7 +22586,7 @@ window.hojaComprasPDF=()=>{
   const J=window.jspdf?.jsPDF; if(!J){toast('Cargando librería PDF, reintenta',2500,'warn');return;}
   const doc=new J(); const W=doc.internal.pageSize.getWidth();
   doc.setFont('helvetica','bold');doc.setFontSize(15);doc.setTextColor(26,46,24);
-  doc.text('EL HUERTO — HOJA DE COMPRAS',W/2,15,{align:'center'});
+  doc.text(marcaMay()+' · HOJA DE COMPRAS',W/2,15,{align:'center'});
   doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.setTextColor(110);
   doc.text(`Fecha: ${today()}   ·   = agotado o bajo mínimo (comprar primero)   ·   anota a mano: cantidad, $/unidad y total`,W/2,21,{align:'center'});
   doc.setDrawColor(126,200,80);doc.setLineWidth(.6);doc.line(14,24,W-14,24);
@@ -22460,7 +22638,7 @@ window.hojaComprasPDF=()=>{
   doc.text('Fecha y proveedor(es)',W-47,y+13,{align:'center'});
   doc.setFontSize(7);doc.setTextColor(150);
   doc.text('Al volver: captura la compra en Compras (Modo Mercado) para que inventario, gastos y costos se actualicen solos.',W/2,doc.internal.pageSize.getHeight()-8,{align:'center'});
-  doc.save(`ElHuerto_HojaCompras_${today()}.pdf`);
+  doc.save(`${marcaPlano()}_HojaCompras_${today()}.pdf`);
   logAudit('hoja_compras_pdf',{fecha:today()});
   toast('Hoja de compras descargada — imprímela y al mercado',3200);
 };
@@ -22504,7 +22682,7 @@ window.plPDF=()=>{
 
   const doc=new J(); const W=doc.internal.pageSize.getWidth();
   doc.setFont('helvetica','bold');doc.setFontSize(16);doc.setTextColor(26,46,24);
-  doc.text('EL HUERTO',W/2,17,{align:'center'});
+  doc.text(marcaMay(),W/2,17,{align:'center'});
   doc.setFontSize(10);doc.setTextColor(217,72,28);
   doc.text('ESTADO DE RESULTADOS (P&L)',W/2,23,{align:'center'});
   doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.setTextColor(110);
@@ -22550,8 +22728,8 @@ window.plPDF=()=>{
   doc.text(`inventario del período (${fmt(insumosCash)}) son salida de caja, no costo devengado. Registros auditables en bitácora inmutable.`,14,y+4);
   doc.text(`Gasto operativo base declarado: ${fmt(gastoSemBase())} por semana sin nómina (${fmt(baseP)} en este período).${opexNoCap>0?` Se estimaron ${fmt(opexNoCap)} sin capturar.`:' Período capturado completo.'}`,14,y+8);
   doc.setFontSize(7);doc.setTextColor(150);
-  doc.text(`El Huerto · Universidad Panamericana Ciudad UP · sistema el-huerto.vercel.app`,W/2,doc.internal.pageSize.getHeight()-8,{align:'center'});
-  doc.save(`ElHuerto_PL_${p}_${today()}.pdf`);
+  doc.text(`${marca()} · Universidad Panamericana Ciudad UP · sistema el-huerto.vercel.app`,W/2,doc.internal.pageSize.getHeight()-8,{align:'center'});
+  doc.save(`${marcaPlano()}_PL_${p}_${today()}.pdf`);
   logAudit('pl_pdf',{periodo:label,ingresos:ing,utilidadOperativa:Math.round(oper)});
   toast('P&L descargado — listo para compartir',3000);
 };
@@ -22769,7 +22947,7 @@ function renderSaludDatos(){
   const montoDobles=r2(h.dobles.reduce((s,d)=>s+d.monto,0));
   c.innerHTML=
     fila('','Ventas en sábado o domingo',h.finde.length,
-      h.finde.length?`${h.finde.length} venta(s) por ${fmt(h.finde.reduce((s,v)=>s+v.total,0))} — El Huerto abre lunes a viernes, revisa la fecha: ${h.finde.map(v=>v.fecha).join(', ')}`
+      h.finde.length?`${h.finde.length} venta(s) por ${fmt(h.finde.reduce((s,v)=>s+v.total,0))} — ${marca()} abre lunes a viernes, revisa la fecha: ${h.finde.map(v=>v.fecha).join(', ')}`
         :'Ninguna. Todo el histórico cae en días de operación.',
       `<button class="btn bs bxs" onclick="go('historial')">Ver</button>`)+
     fila('','Posibles dobles cobros',h.dobles.length,
@@ -22868,7 +23046,7 @@ function renderEventosAtencion(){
   if(firma!==_evFirma){
     const nuevos=_evFirma?ev.filter(e=>!_evFirma.includes(e.t+':'+e.txt)):[];
     if(_evFirma&&nuevos.length&&typeof notifPush==='function')
-      notifPush('El Huerto',nuevos[0].txt,{tag:'evento-'+nuevos[0].t});
+      notifPush(marca(),nuevos[0].txt,{tag:'evento-'+nuevos[0].t});
     _evFirma=firma;
   }
 }
@@ -22903,6 +23081,12 @@ function atencionDueno(){
     }
     const fu=Object.values(porArt).filter(a=>a.n>=3&&a.falta>=Math.ceil(a.n*0.6)&&a.pesos<=-50).sort((a,b)=>a.pesos-b.pesos).slice(0,2);
     if(fu.length) out.push({sev:1,txt:`Fuga esta semana: ${fu.map(a=>a.inv.nombre).join(' y ')}`,det:fu.map(a=>`faltó ${a.falta} de ${a.n} conteos · ${fmt(Math.abs(r2(a.pesos)))}`).join(' · '),ir:'inventario'});
+  }catch(e){}
+  // v16.02: pedido conjunto de desechables
+  try{ const P=pedidoDesechables();
+    if(P&&(P.toca||P.urgentes.length)) out.push({sev:P.urgentes.length?1:2,
+      txt:P.urgentes.length?`Desechables por acabarse: ${P.urgentes.slice(0,3).map(x=>x.inv.nombre).join(', ')}`:`Toca el pedido de desechables (cada ${P.semanas} semanas)`,
+      det:`Aprox. ${fmt(P.total)} · en Inventario, pestaña Comprar`,ir:'inventario'});
   }catch(e){}
   // v16.00: lunes a miércoles, el cierre de la semana pasada a un toque
   try{ const dw=new Date(td+'T12:00:00').getDay();
@@ -23906,9 +24090,9 @@ window.imprimirQRMenu=()=>{
   const src=img?(img.tagName==='IMG'?img.src:img.toDataURL()):'';
   const w=window.open('','_blank','width=680,height=900');
   if(!w){toast('Permite las ventanas emergentes para imprimir',4000,'warn');return;}
-  w.document.write(`<html><head><title>Menú QR — El Huerto</title></head>
+  w.document.write(`<html><head><title>Menú QR · ${esc(marca())}</title></head>
     <body style="margin:0;font-family:Georgia,serif;text-align:center;padding:50px 30px;color:#1a2e18;">
-      <div style="font-size:44px;font-weight:700;color:#2e7d32;">El Huerto</div>
+      <div style="font-size:44px;font-weight:700;color:#2e7d32;">${esc(marca())}</div>
       <div style="font-size:23px;margin-top:10px;">Aparta tu lugar en la fila</div>
       <div style="font-size:15px;color:#666;margin-top:6px;">Escanea, arma tu pedido y pasa a la caja a pagar</div>
       <img src="${src}" style="width:300px;height:300px;margin:28px auto;display:block;">
@@ -24037,7 +24221,7 @@ window.cierreSemanaPDF=()=>{
   const S=cierreSemanaDatos(), sec=cierreSemanaSecciones(S);
   const doc=new J(); const W=doc.internal.pageSize.getWidth(), H=doc.internal.pageSize.getHeight(), verde=[26,46,24];
   doc.setFont('helvetica','bold');doc.setFontSize(16);doc.setTextColor(...verde);
-  doc.text('El Huerto · Cierre de semana',14,17);
+  doc.text(marca()+' · Cierre de semana',14,17);
   doc.setFont('helvetica','normal');doc.setFontSize(9.5);doc.setTextColor(110);
   doc.text(`Del ${fmtFecha(S.lunes)} al ${fmtFecha(S.viernes)} · generado el ${fmtFecha(today())}`,14,23);
   doc.setDrawColor(126,200,80);doc.setLineWidth(.6);doc.line(14,26,W-14,26);
@@ -24050,13 +24234,13 @@ window.cierreSemanaPDF=()=>{
     y=doc.lastAutoTable.finalY+9;
   }
   const n=doc.getNumberOfPages();
-  for(let i=1;i<=n;i++){doc.setPage(i);doc.setFontSize(7.5);doc.setTextColor(150);doc.text(`El Huerto · Cierre de semana · página ${i} de ${n}`,W/2,H-8,{align:'center'});}
-  doc.save(`ElHuerto_CierreSemana_${S.lunes}.pdf`);
+  for(let i=1;i<=n;i++){doc.setPage(i);doc.setFontSize(7.5);doc.setTextColor(150);doc.text(`${marca()} · Cierre de semana · página ${i} de ${n}`,W/2,H-8,{align:'center'});}
+  doc.save(`${marcaPlano()}_CierreSemana_${S.lunes}.pdf`);
   logAudit('cierre_semana_pdf',{semana:S.lunes,venta:S.U.ing,utilidad:S.U.util});
   toast('Cierre de semana descargado',2800);
 };
 function cierreSemanaTexto(S){
-  return `*El Huerto · Cierre de semana*\nDel ${fmtFecha(S.lunes)} al ${fmtFecha(S.viernes)}\n\n`+
+  return `*${marca()} · Cierre de semana*\nDel ${fmtFecha(S.lunes)} al ${fmtFecha(S.viernes)}\n\n`+
     cierreSemanaSecciones(S).map(x=>`*${x.t}*\n`+x.filas.map(([a,b])=>a?`${a}: ${b}`:`  ${b}`).join('\n')).join('\n\n');
 }
 window.cierreSemanaWA=()=>{
@@ -25069,7 +25253,7 @@ function generarReporteWA(fecha){
   });
 
   // Construir mensaje
-  let msg=`*EL HUERTO* · Reporte ${fechaTxt}\n\n`;
+  let msg=`*${marcaMay()}* · Reporte ${fechaTxt}\n\n`;
   msg+=`*Ventas hoy*: ${fmt(total)}\n`;
   msg+=`${ventas.length} tickets`;
   if(ventas.length>0) msg+=` · prom ${fmt(total/ventas.length)}`;
@@ -25483,7 +25667,7 @@ function rpEnviarWA(tipo, fechas){
   const ven={};
   ventas.forEach(v=>{if(v.vendedorNombre&&v.vendedorNombre!=='Sin asignar')ven[v.vendedorNombre]=(ven[v.vendedorNombre]||0)+v.total;});
 
-  let msg=`*EL HUERTO* · Reporte\nDel ${desde} al ${hasta} (${fechas.length} día${fechas.length!==1?'s':''})\n\n`;
+  let msg=`*${marcaMay()}* · Reporte\nDel ${desde} al ${hasta} (${fechas.length} día${fechas.length!==1?'s':''})\n\n`;
   msg+=`*Ventas*: ${fmt(data.raw.totalV)}\n`;
   msg+=`${ventas.length} tickets · prom ${ventas.length>0?fmt(data.raw.totalV/ventas.length):'$0'}\n`;
   msg+=`Efectivo: ${fmt(data.raw.ef)}\n`;
