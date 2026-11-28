@@ -1,5 +1,5 @@
 // Service Worker — El Huerto v13.1
-const CACHE_NAME = 'el-huerto-v16.03'; // Config compartida entre aparatos y precios de proveedores
+const CACHE_NAME = 'el-huerto-v16.04'; // Modo oscuro sin cajas blancas, 9 tamaños de letra, avisos con barra a la izquierda
 const ASSETS = [
   '/',
   '/index.html',
