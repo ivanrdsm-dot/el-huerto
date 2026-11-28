@@ -10657,6 +10657,80 @@ function lockApp(){
 }
 window.lockApp = lockApp;
 
+// ══ RECORDATORIO DE CIERRE (v16.08 · 28-nov) ═══════════════════
+// Del 20 al 27-nov no se guardó un solo cierre: las cajeras abren caja,
+// venden y se van sin apretar "Guardar cierre" (la bitácora lo confirma;
+// el cierre funciona). Ahora la app se los recuerda:
+//   · desde media hora antes de la hora en que suele ser la última venta
+//     (mediana de las últimas 4 semanas), una franja con "Hacer el cierre";
+//   · al cerrar sesión o registrar su salida sin cierre, una pregunta con
+//     tres salidas: hacerlo ya, "otra persona va a cerrar" (queda en la
+//     bitácora) o regresar.
+// Se sabe si ya se cerró por la caja del día (corteHora): la cajera no
+// puede leer los cortes, pero sí la caja.
+let _horaCierreMemo=null;
+// En el ambiente de pruebas se puede simular la hora y un día hábil (window.__pruebaMinutos / __pruebaDiaHabil)
+function minutosAhora(){ if(MODO_PRUEBA&&window.__pruebaMinutos!=null) return window.__pruebaMinutos; const d=new Date(); return d.getHours()*60+d.getMinutes(); }
+function horaRecordarCierre(){   // minutos desde medianoche
+  const llave=today()+'|'+D.ventas.length;
+  if(_horaCierreMemo&&_horaCierreMemo.llave===llave) return _horaCierreMemo.m;
+  const desde=addDiasISO(today(),-28), ult={};
+  for(const v of D.ventas){
+    if(v.anulada||!v.fecha||v.fecha<desde||v.fecha>=today()||!v.hora) continue;
+    const [h,mi]=String(v.hora).split(':').map(Number); if(!(h>=0)) continue;
+    const m=h*60+(mi||0); if(!(ult[v.fecha]>=m)) ult[v.fecha]=m;
+  }
+  const xs=Object.values(ult).sort((a,b)=>a-b);
+  const m=xs.length>=5?Math.max(12*60,xs[Math.floor(xs.length/2)]-30):17*60+30;
+  _horaCierreMemo={llave,m}; return m;
+}
+function faltaCierreHoy(){
+  if(SESSION?.tipo!=='emp') return false;
+  const td=today();
+  if(esDiaDescanso(td)&&!(MODO_PRUEBA&&window.__pruebaDiaHabil)) return false;
+  if(!D.ventas.some(v=>v.fecha===td&&!v.anulada)) return false;
+  return !D.caja.find(c=>c.fecha===td)?.corteHora;
+}
+function pintarRecordatorioCierre(){
+  let el=document.getElementById('recordar-cierre');
+  const mostrar=faltaCierreHoy()&&minutosAhora()>=horaRecordarCierre()&&currentPage!=='cierre';
+  if(!mostrar){ if(el) el.remove(); return; }
+  if(!el){
+    el=document.createElement('div'); el.id='recordar-cierre';
+    el.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(74px + env(safe-area-inset-bottom));z-index:450;display:flex;align-items:center;gap:10px;'
+      +'background:var(--surface);color:var(--text);box-shadow:var(--sh2);border-left:4px solid var(--gold);border-radius:12px;padding:9px 10px 9px 14px;max-width:calc(100% - 24px);font-size:13.5px;font-weight:600;';
+    el.innerHTML='<span>Antes de irte: haz el cierre de caja</span><button class="btn bp bsm" onclick="go(\'cierre\')">Hacer el cierre</button>';
+    document.body.appendChild(el);
+  }
+}
+function preguntarCierre(accion){
+  return new Promise(res=>{
+    const bg=document.createElement('div'); bg.className='modal-bg'; bg.style.display='flex';
+    bg.innerHTML=`<div class="modal" style="max-width:420px;">
+      <div class="modal-head"><span class="modal-title">Falta el cierre de hoy</span></div>
+      <p style="font-size:13.5px;color:var(--text2);margin:0 0 14px;">Hoy hubo ventas y todavía no se guarda el cierre de caja. Sin cierre no se sabe si cuadró el efectivo.</p>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <button class="btn bp bfull" data-r="cierre">Hacer el cierre ahora</button>
+        <button class="btn bs bfull" data-r="otra">Otra persona va a cerrar · ${esc(accion)}</button>
+        <button class="btn bs bfull" data-r="cancelar" style="color:var(--text3);">Regresar</button>
+      </div></div>`;
+    bg.addEventListener('click',e=>{ const r=e.target.closest('[data-r]')?.dataset.r; if(r){ bg.remove(); res(r); } });
+    document.body.appendChild(bg);
+  });
+}
+async function confirmarSalidaSinCierre(accion){
+  if(!faltaCierreHoy()) return true;
+  const r=await preguntarCierre(accion);
+  if(r==='cierre'){ go('cierre'); return false; }
+  if(r==='cancelar') return false;
+  const tarde=minutosAhora()>=horaRecordarCierre();
+  logAudit('salida_sin_cierre',{por:SESSION?.nombre,accion,hora:new Date().toTimeString().slice(0,5),tarde});
+  if(tarde) avisarDueno(`${SESSION?.nombre||'Alguien'} se fue sin hacer el cierre`,`Dijo que otra persona va a cerrar (${accion}).`,'cierre-pendiente');
+  return true;
+}
+window.lockApp=async()=>{ if(!(await confirmarSalidaSinCierre('cerrar sesión'))) return; lockApp(); };
+setInterval(()=>{ try{ pintarRecordatorioCierre(); }catch(e){} },60000);
+
 async function registrarCheckout(sess){
   if(!sess || sess.tipo!=='emp') return;
   const td=today();
@@ -11201,6 +11275,7 @@ function go(p){
   currentPage=p;
   const fn=PAGE_RENDERERS[p];
   if(fn) fn();
+  try{ pintarRecordatorioCierre(); }catch(e){}
   updateGlobalBadges();
   window.scrollTo(0,0);
 }
@@ -20311,6 +20386,7 @@ window.checkarEntrada=async(empId)=>{
 
 window.checkarSalida=async(empId)=>{
   const e=D.empleados.find(x=>x.id===empId); if(!e) return;
+  if(SESSION?.tipo==='emp'&&SESSION.id===empId&&!(await confirmarSalidaSinCierre('registrar mi salida'))) return;
   const ci=getCheckinHoy(empId);
   if(!ci){toast(`${e.nombre} no tiene turno abierto`,2400,'warn');return;}
   const hora=new Date().toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit',hour12:false});
@@ -25274,6 +25350,7 @@ window.scheduleRender=scheduleRender;
 // Render COMPLETO — solo para la carga inicial (initD)
 function renderAll(){
   if(!READY) return;
+  try{ pintarRecordatorioCierre(); }catch(e){}
   // Lo que no le toca a esta sesión ni se arma: el dinero no queda
   // escondido en la página, simplemente no está.
   const si=(p,fn)=>{if(canAccess(p))fn();};
