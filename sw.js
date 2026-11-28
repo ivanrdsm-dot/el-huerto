@@ -1,5 +1,5 @@
 // Service Worker — El Huerto v13.1
-const CACHE_NAME = 'el-huerto-v16.08'; // Recordatorio de cierre para las cajeras
+const CACHE_NAME = 'el-huerto-v16.09'; // Existencias sin pisar precios, pruebas automáticas y arreglo del archivo de ventas
 const ASSETS = [
   '/',
   '/index.html',

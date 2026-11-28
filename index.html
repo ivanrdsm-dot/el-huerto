@@ -3470,6 +3470,23 @@ window.logAudit=logAudit;
 // Crítico: si Firestore RECHAZA (permisos, cuota), lanza y el carrito se
 // queda para reintentar. Si solo falta red, la venta ya está guardada
 // localmente y se da por buena.
+// v16.09: escribe SOLO los campos dados (merge). Lo usa lo que toca la
+// cajera en el inventario (vender, contar, merma, recibir): la existencia.
+// Con el documento completo, una copia vieja del insumo en su aparato
+// podía pisar un precio recién cambiado por el dueño, y con las reglas
+// v3.2 esa escritura se rechaza y el descuento se perdía.
+const fsSetCampos=async(c,id,campos)=>{
+  try{
+    await escrituraOk(setDoc(docRef(c,id),campos,{merge:true}));
+    const arr=D[c]; if(Array.isArray(arr)){ const ix=arr.findIndex(x=>String(x.id)===String(id)); if(ix>=0) arr[ix]={...arr[ix],...campos}; }
+    return true;
+  }catch(e){
+    const permiso=(e?.code||'').includes('permission-denied');
+    if(permiso && !AUTH_PERFIL) console.warn('escritura no permitida sin sesión propia:',c);
+    else { toast(''+e.message,4000,'error'); console.error('fsSetCampos error:',c,e); }
+    return false;
+  }
+};
 const fsSetCritical=async(c,item)=>{await escrituraOk(setDoc(docRef(c,item.id),item));if(c==='ventas')marcaArchivo(item);return true;};
 const fsDel=async(c,id)=>{try{await escrituraOk(deleteDoc(docRef(c,String(id))));}catch(e){toast('Error al eliminar',3000,'error');}};
 
@@ -3951,7 +3968,8 @@ function listenAll(){
       // regla haciendo su trabajo. Avisar de eso entrena a ignorar la
       // barra, y entonces el día que falle algo de verdad tampoco se
       // ve. Solo se avisa de lo que ese rol SÍ debería poder leer.
-      const porRol=['gastos','nomPagos','usuarios','auditLog','fondoAhorro','sueldos','cortes','extras','kpiCaptura','provDir','ordenesCompra'];
+      // v16.09: con las reglas v3.2 el personal tampoco lee suscriptores, pedidos ni fotos de tickets
+      const porRol=['gastos','nomPagos','usuarios','auditLog','fondoAhorro','sueldos','cortes','extras','kpiCaptura','provDir','ordenesCompra','subs','pedidos','ticketsFotos'];
       if(!(err.code==='permission-denied' && porRol.includes(col))) marcaColeccionCaida(col,err.code||err.message);
       if(!READY){
         loaded.add(col);
@@ -3967,10 +3985,12 @@ function listenAll(){
   });
   // v15.95: el dueño completa la historia con el archivo y escucha la meta
   if(!publico&&cols.includes('ventas')&&usaArchivo()){ cargarArchivoVentas(); escucharMetas(); }
-  // v16.02: la marca la escuchan todos (también el menú y la tarjeta pública);
-  // el pedido conjunto de desechables solo el personal
-  escucharMarca(); escucharConfig(); if(!publico) escucharPedidoDesechables();
   else if(!usaArchivo()){ ARCHIVO_VENTAS=[]; ARCH_LISTO=false; _archCargado=null; }
+  // v16.02: la marca la escuchan todos (también el menú y la tarjeta pública);
+  // el pedido conjunto de desechables solo el personal.
+  // v16.09: va DESPUÉS del if/else de arriba (en v16.02 quedó en medio y
+  // le robó el else: el archivo solo se reiniciaba en la vista pública).
+  escucharMarca(); escucharConfig(); if(!publico) escucharPedidoDesechables();
 }
 // ── Colecciones que se cayeron: se dice en voz alta ──────────
 // Un dato que no se pudo leer NO es un dato en cero. Mientras alguna
@@ -12156,7 +12176,10 @@ async function entrarMercancia(inv,q,llegada,ref,yaContado){
   }
   inv.qty=Math.round(((inv.qty||0)+q)*1000)/1000;
   if(ref) inv.entradas=marca(inv.entradas);
-  await fsSet('inventario',inv);
+  // El dueño puede venir de registrar una compra (con precio nuevo): ficha
+  // completa. La cajera que recibe un pedido solo mueve la existencia.
+  if(esAdminOGerente()) await fsSet('inventario',inv);
+  else await fsSetCampos('inventario',inv.id,{qty:inv.qty,...(ref?{entradas:inv.entradas}:{})});
   return 'stock';
 }
 // `marca` (o null): agrega el ticket a `entradas` para que no se repita
@@ -13786,7 +13809,7 @@ async function descontarInventario(ventaItemsRaw){
       if(qtyDescontar>(inv.qty||0)+0.0001) alertas.push(`${inv.nombre}: se vendió más de lo que el sistema tenía — el conteo saldrá con sobrante`);
       const newQty=Math.max(0,(inv.qty||0)-qtyDescontar);
       inv.qty=Math.round(newQty*1000)/1000;
-      await fsSet('inventario',inv);
+      await fsSetCampos('inventario',inv.id,{qty:inv.qty});
       descontados++;
       if(inv.qty<=0){
         alertas.push('AGOTADO: '+inv.nombre);
@@ -19470,7 +19493,7 @@ window.invGuardarCantidad=async(productoId,qty)=>{
     }
   }catch(e){}
   // El conteo físico manda: lo que se contó es lo que hay
-  if(inv){inv.qty=valor;await fsSet('inventario',{...inv,qty:valor});}
+  if(inv){inv.qty=valor;await fsSetCampos('inventario',inv.id,{qty:valor});}
 };
 
 window.invSetMinimo=async(productoId,min)=>{
@@ -21535,7 +21558,7 @@ window.guardarMerma=async()=>{
   const costo=(inv.precio>0)?Math.round(inv.precio*qty*100)/100:0;
   // 1) Descontar del inventario
   const nuevoQty=Math.max(0,Math.round(((inv.qty||0)-qty)*1000)/1000);
-  await fsSet('inventario',{...inv,qty:nuevoQty});
+  await fsSetCampos('inventario',inv.id,{qty:nuevoQty});
   // 2) Sincronizar la captura del día si existe (stock visible coincide)
   const td=today();
   // La captura del día también mueve su diferencia: si no, el cierre
