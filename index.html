@@ -203,7 +203,14 @@ main{padding:12px;max-width:1600px;margin:0 auto;}
 .kv{font-family:var(--ui);font-size:26px;font-weight:600;color:var(--accent);line-height:1.05;letter-spacing:-.022em;font-variant-numeric:tabular-nums;}
 .kv.red{color:var(--red);}.kv.gold{color:var(--gold);}.kv.blue{color:var(--blue);}.kv.teal{color:var(--teal);}.kv.orange{color:var(--orange);}
 .sh{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;flex-wrap:wrap;gap:8px;}
-.st{font-family:var(--ui);font-size:26px;font-weight:700;letter-spacing:-.021em;}
+.st{font-family:var(--ui);font-size:26px;font-weight:700;letter-spacing:-.021em;display:inline-flex;align-items:center;gap:9px;}
+/* v16.06: encabezado de pantalla igual en todas: icono + nombre del menú + para qué es */
+.sh-t{display:flex;flex-direction:column;gap:3px;min-width:0;}
+.db-mas>summary{font-size:13.5px;font-weight:650;color:var(--text2);cursor:pointer;padding:12px 14px;background:var(--surface);border-radius:var(--r);box-shadow:var(--sh1);list-style-position:inside;}
+.db-mas[open]>summary{margin-bottom:4px;}
+.sh-d{font-size:12.5px;color:var(--text3);font-weight:400;line-height:1.35;}
+.st .ic{width:24px;height:24px;color:var(--accent);opacity:1;}
+@media(max-width:640px){.st{font-size:20px;}.st .ic{width:20px;height:20px;}}
 
 /* FORMS */
 .fg{margin-bottom:11px;}
@@ -1364,7 +1371,7 @@ nav{padding-top:env(safe-area-inset-top);}
 <!-- ══ DASHBOARD ══ -->
 <div id="page-dashboard" class="page">
   <div class="sh">
-    <span class="st">Panel Principal</span>
+    <div class="sh-t"><span class="st"><svg class="ic" viewBox="0 0 24 24"><use href="#i-home"/></svg> Inicio</span></div>
     <div class="db-periodo-wrap" style="display:flex;gap:10px;align-items:center;">
       <!-- Un solo selector manda sobre TODO el panel. Antes convivían
            "Ventas hoy", "Ingresos mes" y "Semana actual" en la misma
@@ -1381,8 +1388,22 @@ nav{padding-top:env(safe-area-inset-top);}
   <div id="db-rango" style="font-size:12.5px;color:var(--text2);margin:-6px 0 12px;"></div>
   <!-- En 10 segundos: los 4 números de hoy y lo que pide decisión -->
   <div id="db-hoy" style="margin-bottom:10px;"></div>
+  <!-- El dinero del período: lo que entró, lo que salió y lo que quedó -->
+  <div class="g4" style="margin-bottom:10px;" id="db-dinero"></div>
   <!-- v15.94: gráfica que se recorre con el dedo + detalle del día/mes -->
   <div id="db-viz" style="margin-bottom:10px;"></div>
+  <!-- Fondos y costos fijos: no dependen del período, siempre a la vista
+       (en el teléfono arrancan plegados: la atención ya los resume) -->
+  <details id="db-fijos-det" open style="margin-bottom:10px;">
+    <summary style="font-size:12.5px;font-weight:650;color:var(--text2);cursor:pointer;margin-bottom:8px;">Fondo de ahorro, seguro social y pagos</summary>
+    <div class="g3" id="db-fijos"></div>
+  </details>
+  <!-- v16.06: lo demás del Panel, plegado. Abre solo si lo dejaste abierto. -->
+  <details id="db-mas" class="db-mas" ontoggle="try{localStorage.setItem('h5dbmas',this.open?'1':'0')}catch(e){}">
+    <summary>Más detalle: ticket promedio, food cost, horas pico, lo más vendido, inventario y vendedores</summary>
+    <div style="margin-top:10px;">
+      <!-- Salud del negocio: los números que dicen si el modelo aguanta -->
+      <div class="g4" style="margin-bottom:10px;" id="db-salud"></div>
   <!-- Mes por mes desde la primera venta (Mes e Histórico) -->
   <div class="card" id="db-historico" style="display:none;margin-bottom:10px;"></div>
   <!-- v15.94: cuándo vendes (día × hora) y qué se vende (mezcla) -->
@@ -1390,16 +1411,6 @@ nav{padding-top:env(safe-area-inset-top);}
     <div class="card" id="db-horas" style="display:none;"></div>
     <div class="card" id="db-top-prods"></div>
   </div>
-  <!-- Fondos y costos fijos: no dependen del período, siempre a la vista
-       (en el teléfono arrancan plegados: la atención ya los resume) -->
-  <details id="db-fijos-det" open style="margin-bottom:10px;">
-    <summary style="font-size:12.5px;font-weight:650;color:var(--text2);cursor:pointer;margin-bottom:8px;">Fondo de ahorro, seguro social y pagos</summary>
-    <div class="g3" id="db-fijos"></div>
-  </details>
-  <!-- El dinero del período: lo que entró, lo que salió y lo que quedó -->
-  <div class="g4" style="margin-bottom:10px;" id="db-dinero"></div>
-  <!-- Salud del negocio: los números que dicen si el modelo aguanta -->
-  <div class="g4" style="margin-bottom:10px;" id="db-salud"></div>
   <!-- Pulso operativo de HOY: servicio y estado de caja -->
   <div id="db-pulso" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;"></div>
   <!-- ⚡ Widget en vivo: Hoy vs Ayer al mismo horario -->
@@ -1440,11 +1451,13 @@ nav{padding-top:env(safe-area-inset-top);}
     </div>
     <div id="db-checkin-content"></div>
   </div>
+    </div>
+  </details>
 </div>
 
 <!-- ══ RELOJ CHECADOR ══ -->
 <div id="page-reloj" class="page">
-  <div class="sh"><span class="st">Reloj Checador</span>
+  <div class="sh"><div class="sh-t"><span class="st"><svg class="ic" viewBox="0 0 24 24"><use href="#i-clock"/></svg> Reloj checador</span><span class="sh-d">Entradas y salidas del personal</span></div>
     <button class="btn bor bsm" id="btn-reg-asist" onclick="registroAsistenciaPDF()" style="display:none;"><svg class="ic" viewBox="0 0 24 24"><use href="#i-download"/></svg> Registro de asistencia (contador)</button>
   </div>
   <!-- Reloj en tiempo real -->
@@ -1471,7 +1484,7 @@ nav{padding-top:env(safe-area-inset-top);}
 
 <!-- ══ MI PERFIL (empleadas) ══ -->
 <div id="page-miperfil" class="page">
-  <div class="sh"><span class="st"><svg class="ic" viewBox="0 0 24 24"><use href="#i-user"/></svg> Mi Perfil</span>
+  <div class="sh"><div class="sh-t"><span class="st"><svg class="ic" viewBox="0 0 24 24"><use href="#i-user"/></svg> Mi perfil</span></div>
     <div style="display:flex;gap:10px;align-items:center;">
       <select id="mp-selector" onchange="renderMiPerfil()" style="display:none;width:auto;padding:5px 8px;font-size:12.5px;"></select>
       <span id="mp-nombre" style="font-size:13.5px;color:var(--text3);"></span>
@@ -1512,7 +1525,7 @@ nav{padding-top:env(safe-area-inset-top);}
 <!-- ══ KPIs ESTRATÉGICOS ══ -->
 <div id="page-kpis" class="page">
   <div class="sh">
-    <span class="st"><svg class="ic" viewBox="0 0 24 24"><use href="#i-trend"/></svg> KPIs Estratégicos</span>
+    <div class="sh-t"><span class="st"><svg class="ic" viewBox="0 0 24 24"><use href="#i-trend"/></svg> KPIs</span><span class="sh-d">Cada indicador contra su meta</span></div>
     <span id="kpi-readonly-badge" style="display:none;font-size:11.5px;color:var(--text3);background:var(--surface2);padding:3px 10px;border-radius:12px;">Solo lectura</span>
   </div>
 
@@ -1667,7 +1680,7 @@ nav{padding-top:env(safe-area-inset-top);}
 <!-- ══ ÓRDENES EN PREPARACIÓN (KDS) ══ -->
 <div id="page-ordenes" class="page">
   <div class="sh">
-    <span class="st"><svg class="ic" viewBox="0 0 24 24"><use href="#i-bell"/></svg> Órdenes</span>
+    <div class="sh-t"><span class="st"><svg class="ic" viewBox="0 0 24 24"><use href="#i-bell"/></svg> Órdenes</span></div>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
       <input id="ord-q" placeholder="Folio, cliente o producto…" oninput="ordSetQ(this.value)" style="width:210px;padding:6px 10px;font-size:12.5px;">
       <select id="ord-cajero" onchange="ordSetCajero(this.value)" style="width:auto;padding:6px 8px;font-size:12.5px;"><option value="">Todos los cajeros</option></select>
@@ -1695,8 +1708,7 @@ nav{padding-top:env(safe-area-inset-top);}
 <!-- ══ MODO MERCADO — compras desde el celular ══ -->
 <div id="page-mercado" class="page">
   <div class="sh">
-    <span class="st"><svg class="ic" viewBox="0 0 24 24"><use href="#i-basket"/></svg> Compras</span>
-    <span style="font-size:11.5px;color:var(--text3);">captura en el mercado y se actualizan gasto, inventario y costos</span>
+    <div class="sh-t"><span class="st"><svg class="ic" viewBox="0 0 24 24"><use href="#i-basket"/></svg> Compras</span><span class="sh-d">Lo que compras en el mercado: actualiza gasto, inventario y costos</span></div>
   </div>
   <div class="card" id="mc-tk-card" style="margin-bottom:10px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
     <div style="flex:1;min-width:200px;">
@@ -1736,7 +1748,7 @@ nav{padding-top:env(safe-area-inset-top);}
 <!-- ══ HISTORIAL ══ -->
 <div id="page-historial" class="page">
   <div class="sh">
-    <span class="st">Historial de Ventas</span>
+    <div class="sh-t"><span class="st"><svg class="ic" viewBox="0 0 24 24"><use href="#i-list"/></svg> Historial de ventas</span></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;">
       <input type="date" id="vh-fecha" onchange="renderHistorial()" style="width:auto;padding:5px 8px;font-size:12.5px;">
       <select id="vh-met" onchange="renderHistorial()" style="width:auto;padding:5px 8px;font-size:12.5px;">
@@ -1761,7 +1773,7 @@ nav{padding-top:env(safe-area-inset-top);}
 <!-- ══ CAJA ══ -->
 <!-- Cierre a ciegas: la cajera cuenta y no ve lo que se esperaba -->
 <div id="page-cierre" class="page">
-  <div class="sh"><span class="st"><svg class="ic" viewBox="0 0 24 24"><use href="#i-coins"/></svg> Cierre de caja</span></div>
+  <div class="sh"><div class="sh-t"><span class="st"><svg class="ic" viewBox="0 0 24 24"><use href="#i-coins"/></svg> Cierre de caja</span></div></div>
   <div class="card" style="max-width:520px;margin:0 auto;">
     <div id="cierre-estado"></div>
     <!-- v15.96: el conteo pendiente se avisa AQUÍ, sin sacar a nadie del cierre -->
@@ -1812,7 +1824,7 @@ nav{padding-top:env(safe-area-inset-top);}
 </div>
 
 <div id="page-caja" class="page">
-  <div class="sh"><span class="st"><svg class="ic" viewBox="0 0 24 24"><use href="#i-coins"/></svg> Caja del Día</span>
+  <div class="sh"><div class="sh-t"><span class="st"><svg class="ic" viewBox="0 0 24 24"><use href="#i-cash"/></svg> Caja del día</span></div>
     <span style="font-size:11.5px;color:var(--text3);font-family:var(--ui);font-variant-numeric:tabular-nums;" id="corte-fecha-label"></span>
   </div>
 
@@ -2010,7 +2022,7 @@ nav{padding-top:env(safe-area-inset-top);}
 
 <!-- ══ GASTOS ══ -->
 <div id="page-gastos" class="page">
-  <div class="sh"><span class="st">Gastos</span>
+  <div class="sh"><div class="sh-t"><span class="st"><svg class="ic" viewBox="0 0 24 24"><use href="#i-receipt"/></svg> Gastos</span></div>
     <div style="display:flex;gap:8px;align-items:center;">
       <select id="g-periodo" onchange="renderGastos()" style="width:auto;padding:5px 8px;font-size:12.5px;">
         <option value="hoy">Hoy</option>
@@ -2105,7 +2117,7 @@ nav{padding-top:env(safe-area-inset-top);}
 <!-- ══ NÓMINA SEMANAL ══ -->
 <div id="page-nomina" class="page">
   <div class="sh">
-    <span class="st">Nómina Semanal</span>
+    <div class="sh-t"><span class="st"><svg class="ic" viewBox="0 0 24 24"><use href="#i-people"/></svg> Nómina</span></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;">
       <select id="nom-sem" onchange="renderNomina()" style="width:auto;padding:5px 8px;font-size:12.5px;"></select>
       <button class="btn bp bsm" onclick="pagarSemana()">Registrar Pago</button>
@@ -2156,7 +2168,7 @@ nav{padding-top:env(safe-area-inset-top);}
 
 <!-- ══ VENDEDORES ══ -->
 <div id="page-vendedores" class="page">
-  <div class="sh"><span class="st">Perfiles de Vendedores</span>
+  <div class="sh"><div class="sh-t"><span class="st"><svg class="ic" viewBox="0 0 24 24"><use href="#i-trophy"/></svg> Vendedores</span></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;">
       <input type="date" id="vend-fecha" onchange="renderVendedores()" style="width:auto;padding:5px 8px;font-size:12.5px;">
       <select id="vend-periodo" onchange="renderVendedores()" style="width:auto;padding:5px 8px;font-size:12.5px;">
@@ -2177,8 +2189,7 @@ nav{padding-top:env(safe-area-inset-top);}
 <!-- ══ PROVEEDORES ══ -->
 <!-- ══ A5: CLIENTES (CRM ligero calculado desde ventas) ══ -->
 <div id="page-clientes" class="page">
-  <div class="sh"><span class="st"><svg class="ic" viewBox="0 0 24 24"><use href="#i-people"/></svg> Clientes</span>
-    <span style="font-size:11.5px;color:var(--text3);">Detectados por tel/nombre capturado en el POS</span>
+  <div class="sh"><div class="sh-t"><span class="st"><svg class="ic" viewBox="0 0 24 24"><use href="#i-people"/></svg> Clientes</span><span class="sh-d">Detectados por el teléfono o nombre que se captura al cobrar</span></div>
   </div>
   <!-- Programa de lealtad: tarjetas, sellos y campañas -->
   <div class="card" style="margin-bottom:12px;padding:14px;">
@@ -2214,7 +2225,7 @@ nav{padding-top:env(safe-area-inset-top);}
 </div>
 
 <div id="page-proveedores" class="page">
-  <div class="sh"><span class="st">Proveedores</span></div>
+  <div class="sh"><div class="sh-t"><span class="st"><svg class="ic" viewBox="0 0 24 24"><use href="#i-truck"/></svg> Proveedores</span></div></div>
 
   <!-- A5: Directorio de proveedores -->
   <div class="g2" style="gap:10px;margin-bottom:10px;">
@@ -2262,7 +2273,7 @@ nav{padding-top:env(safe-area-inset-top);}
 
 <!-- ══ SUSCRIPTORES ══ -->
 <div id="page-suscriptores" class="page">
-  <div class="sh"><span class="st">Suscriptores / Meal Plans</span></div>
+  <div class="sh"><div class="sh-t"><span class="st"><svg class="ic" viewBox="0 0 24 24"><use href="#i-leaf"/></svg> Suscriptores</span><span class="sh-d">Planes con pago recurrente</span></div></div>
   <div class="g2" style="gap:10px;">
     <div class="card">
       <div class="ct">Nuevo Suscriptor</div>
@@ -2280,7 +2291,7 @@ nav{padding-top:env(safe-area-inset-top);}
 <!-- ══ INVENTARIO ══ -->
 <div id="page-inventario" class="page">
   <div class="sh">
-    <span class="st"><svg class="ic" viewBox="0 0 24 24"><use href="#i-box"/></svg> Inventario</span>
+    <div class="sh-t"><span class="st"><svg class="ic" viewBox="0 0 24 24"><use href="#i-box"/></svg> Inventario</span></div>
     <span id="inv-fecha-label" style="font-size:11.5px;color:var(--text3);font-family:var(--ui);font-variant-numeric:tabular-nums;"></span>
   </div>
 
@@ -2350,9 +2361,8 @@ nav{padding-top:env(safe-area-inset-top);}
 
 <!-- ══ RECETAS ══ -->
 <div id="page-recetas" class="page">
-  <div class="sh"><span class="st">Recetas</span>
+  <div class="sh"><div class="sh-t"><span class="st"><svg class="ic" viewBox="0 0 24 24"><use href="#i-book"/></svg> Recetas</span><span class="sh-d">Lo que lleva cada producto y cuánto cuesta</span></div>
     <div style="display:flex;gap:8px;align-items:center;">
-      <span style="font-size:12.5px;color:var(--text3);">Vincula ingredientes del inventario</span>
       <button class="btn bg bsm" onclick="seedRecetasPredefinidas()"><svg class="ic" viewBox="0 0 24 24"><use href="#i-book"/></svg> Cargar Recetas Predefinidas</button>
     </div>
   </div>
@@ -2388,7 +2398,7 @@ nav{padding-top:env(safe-area-inset-top);}
 <!-- ══ REPORTES ══ -->
 <div id="page-reportes" class="page">
   <div class="sh">
-    <span class="st">Reportes</span>
+    <div class="sh-t"><span class="st"><svg class="ic" viewBox="0 0 24 24"><use href="#i-chart"/></svg> Reportes</span></div>
     <div style="display:flex;gap:8px;align-items:center;">
       <select id="rp-periodo" onchange="renderReportes()" style="width:auto;padding:5px 8px;font-size:12.5px;">
         <option value="hoy">Hoy</option>
@@ -2643,7 +2653,7 @@ nav{padding-top:env(safe-area-inset-top);}
 
 <!-- ══ AJUSTES ══ -->
 <div id="page-ajustes" class="page">
-  <div class="sh"><span class="st">Ajustes del Sistema</span></div>
+  <div class="sh"><div class="sh-t"><span class="st"><svg class="ic" viewBox="0 0 24 24"><use href="#i-wrench"/></svg> Ajustes</span></div></div>
 
   <!-- A4: Bitácora de auditoría (inmutable) -->
   <div class="card" style="margin-bottom:10px;border-left:4px solid var(--purple);">
@@ -2740,7 +2750,7 @@ nav{padding-top:env(safe-area-inset-top);}
 
 <!-- ══ CONFIG ══ -->
 <div id="page-config" class="page">
-  <div class="sh"><span class="st">Configuración</span></div>
+  <div class="sh"><div class="sh-t"><span class="st"><svg class="ic" viewBox="0 0 24 24"><use href="#i-gear"/></svg> Configuración</span></div></div>
   <div class="card" style="margin-bottom:10px;">
     <div class="sh"><span class="ct" style="margin-bottom:0;">Empleados / Nómina</span><button class="btn bs bsm" onclick="addEmpleado()">+ Agregar</button></div>
     <div id="cfg-empleados"></div>
@@ -22249,6 +22259,7 @@ function dbRango(){
     label:`Semana del ${fmtFecha(wd[0])} al ${fmtFecha(wd[4])}${enFinDeSemana()?' · empieza el lunes':''}`};
 }
 function renderDashboard(){
+  try{ const m=$('db-mas'); if(m&&!m.dataset.ini){ m.dataset.ini='1'; m.open=localStorage.getItem('h5dbmas')==='1'; } }catch(e){}
   try{renderFijosPanel();}catch(e){console.warn('fijos:',e);}
   cierreSemanaAviso();
   renderEventosAtencion();
@@ -23887,21 +23898,21 @@ function renderDbHoy(){
   const A=atencionDueno();
   const n=(t,v,sub,c)=>`<div class="card" style="padding:12px 14px;"><div style="font-size:11.5px;color:var(--text3);font-weight:600;">${t}</div>
     <div class="mono" style="font-size:26px;font-weight:700;color:${c||'var(--text)'};margin-top:2px;">${v}</div><div style="font-size:11.5px;color:var(--text3);margin-top:2px;">${sub}</div></div>`;
-  el.innerHTML=`<div class="g4" style="margin-bottom:10px;">
-      ${R.p==='hoy'
-        ? n('Venta de hoy',fmt(venta),meta?`${pct}% de ${fmt(meta)} (equilibrio)`:`${vHoy.length} tickets`,meta&&venta>=meta?'var(--accent)':'var(--text)')
-        : n(L[0],fmt(ventaP),`${fmt(r2(ventaP/diasV))} por día · ${diasV} día${diasV===1?'':'s'} con venta`,'var(--accent)')}
-      ${n('Efectivo en caja hoy',fmt(caja),'lo que debe haber ahorita')}
-      ${n(L[1],fc!=null?fc+'%':'—',fc!=null?(fc<=35?'meta ≤35%':'arriba de 35%'):'sin ventas costeadas',fc!=null&&fc>35?'var(--red)':'var(--text)')}
-      ${n(L[2],vPer.length.toLocaleString('es-MX'),vPer.length?`promedio ${fmt(r2(ventaP/vPer.length))}`:'—')}
-    </div>
-    <div class="card">
+  const atn=`<div class="card" style="margin-bottom:10px;${A.some(a=>a.sev===0)?'border-left:4px solid var(--red);':A.length?'border-left:4px solid var(--gold);':''}">
       <div class="ct" style="margin-bottom:4px;">${A.length?'Necesita tu atención':'Todo en orden'}</div>
       ${A.length?A.map(a=>`<div onclick="dbIr('${a.ir}')" style="display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid var(--border);cursor:pointer;">
         <span style="width:8px;height:8px;border-radius:50%;margin-top:5px;flex:none;background:${a.sev===0?'var(--red)':a.sev===1?'var(--gold)':'var(--text3)'};"></span>
         <div style="flex:1;min-width:0;"><div style="font-size:13.5px;font-weight:650;">${esc(a.txt)}</div>${a.det?`<div style="font-size:11.5px;color:var(--text3);margin-top:2px;">${esc(a.det)}</div>`:''}</div>
         <span style="color:var(--text3);font-size:13.5px;">›</span></div>`).join('')
         :'<div style="font-size:12.5px;color:var(--accent);">Nada pendiente. Las ventas, la caja y el inventario van bien.</div>'}
+    </div>`;
+  el.innerHTML=atn+`<div class="g4" style="margin-bottom:10px;">
+      ${R.p==='hoy'
+        ? n('Venta de hoy',fmt(venta),meta?`${pct}% de ${fmt(meta)} (equilibrio)`:`${vHoy.length} tickets`,meta&&venta>=meta?'var(--accent)':'var(--text)')
+        : n(L[0],fmt(ventaP),`${fmt(r2(ventaP/diasV))} por día · ${diasV} día${diasV===1?'':'s'} con venta`,'var(--accent)')}
+      ${n('Efectivo en caja hoy',fmt(caja),'lo que debe haber ahorita')}
+      ${n(L[1],fc!=null?fc+'%':'—',fc!=null?(fc<=35?'meta ≤35%':'arriba de 35%'):'sin ventas costeadas',fc!=null&&fc>35?'var(--red)':'var(--text)')}
+      ${n(L[2],vPer.length.toLocaleString('es-MX'),vPer.length?`promedio ${fmt(r2(ventaP/vPer.length))}`:'—')}
     </div>`;
   // En el teléfono, los fijos arrancan plegados (una sola vez por sesión)
   const det=$('db-fijos-det');

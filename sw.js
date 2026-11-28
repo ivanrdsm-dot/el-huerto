@@ -1,5 +1,5 @@
 // Service Worker — El Huerto v13.1
-const CACHE_NAME = 'el-huerto-v16.05'; // Iconos completos (viewBox), tablas como tarjetas en el teléfono, menú Más con buscador
+const CACHE_NAME = 'el-huerto-v16.06'; // Encabezados iguales y el Inicio con jerarquía
 const ASSETS = [
   '/',
   '/index.html',
