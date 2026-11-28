@@ -2,7 +2,11 @@ rules_version = '2';
 // ══════════════════════════════════════════════════════════════
 // EL HUERTO — Reglas Firestore v3 (identidad por persona)
 //
-// ⚠️ NO PUBLICAR TODAVÍA. Primero, en este orden:
+// PUBLICADAS el 10-nov-2026. v3.1 (28-nov): la configuración del negocio
+// (sistema/config) solo la cambian el dueño y la gerente; la marca
+// (sistema/marca), solo el dueño.
+//
+// Cómo se publicaron la primera vez, en este orden:
 //   1. Firebase Console → Authentication → Sign-in method →
 //      activar "Correo electrónico/contraseña".
 //   2. En la app: Config → Cuentas de acceso → "Crear las cuentas".
@@ -40,6 +44,7 @@ service cloud.firestore {
     }
     function esAdmin()  { return rol() == 'admin'; }
     function esStaff()  { return rol() == 'admin' || rol() == 'gerente' || rol() == 'empleado'; }
+    function esAdminOGerente() { return rol() == 'admin' || rol() == 'gerente'; }
 
     // ── Lo único que necesita ver un cliente desde su celular ──
     // Menú QR y tarjeta de sellos entran anónimos: ven el catálogo y
@@ -61,8 +66,12 @@ service cloud.firestore {
     // Doc de la pantalla a cliente y registro de migraciones
     match /sistema/{id} {
       allow read:  if request.auth != null;
-      // Los teléfonos que reciben avisos los da de alta solo el dueño
-      allow write: if esStaff() && (id != 'avisos' || esAdmin());
+      // Los teléfonos que reciben avisos y el nombre de la marca: solo el dueño.
+      // La configuración del negocio (gasto base, metas, WhatsApp…): dueño o gerente.
+      // Lo demás (metas del mes, pantalla, pedido de desechables, migraciones): el personal.
+      allow write: if esStaff()
+        && (!(id in ['avisos', 'marca']) || esAdmin())
+        && (id != 'config' || esAdminOGerente());
     }
 
     // ── Solo el dueño ──
@@ -111,8 +120,10 @@ service cloud.firestore {
     match /{col}/{docId} {
       allow read: if esStaff()
         && !(col in ['nomPagos','gastos','usuarios','auditLog','fondoAhorro','sueldos','cortes','extras','kpiCaptura','provDir','ordenesCompra']);
+      // 'sistema' tiene su propia regla de escritura (config, marca, avisos):
+      // sin excluirla aquí, el comodín le volvía a dar permiso a cualquiera del personal.
       allow write: if esStaff()
-        && !(col in ['nomPagos','gastos','usuarios','auditLog','fondoAhorro','sueldos','cortes','extras','kpiCaptura','provDir','ordenesCompra','empleados','productos']);
+        && !(col in ['nomPagos','gastos','usuarios','auditLog','fondoAhorro','sueldos','cortes','extras','kpiCaptura','provDir','ordenesCompra','empleados','productos','sistema']);
     }
   }
 }
