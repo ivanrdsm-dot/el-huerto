@@ -9,8 +9,8 @@
 <meta name="apple-mobile-web-app-title" content="El Huerto">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="manifest" href="/manifest.json">
-<link rel="apple-touch-icon" href="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'><rect width='192' height='192' rx='32' fill='%232e7d32'/><text x='96' y='130' font-size='110' text-anchor='middle' fill='white'></text></svg>">
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%232e7d32'/><text x='16' y='23' font-size='20' text-anchor='middle'></text></svg>">
+<link rel="apple-touch-icon" href="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'><rect width='192' height='192' rx='32' fill='%232e7d32'/><text x='96' y='130' font-size='110' text-anchor='middle' fill='white'>🌿</text></svg>">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%232e7d32'/><text x='16' y='23' font-size='20' text-anchor='middle'>🌿</text></svg>">
 <title>El Huerto — Sistema de Gestión</title>
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800;900&family=DM+Sans:wght@400;500;700;800&display=swap" rel="stylesheet">
 <script>/* A6: aplicar tema guardado ANTES del primer paint (sin flash) */
@@ -235,6 +235,26 @@ select option{background:var(--surface2);}
 .tbl tr:last-child td{border-bottom:none;}
 .tbl tr:hover td{background:rgba(126,200,80,.03);}
 .tw{overflow-x:auto;border-radius:var(--rsm);border:1px solid var(--border);}
+/* v16.05: en el teléfono cada renglón de tabla es una tarjeta. La etiqueta
+   de cada dato sale del encabezado (data-label, lo pone tablasATarjetas). */
+@media(max-width:640px){
+  table.tbl.tarj{min-width:0!important;border-collapse:separate;}
+  table.tbl.tarj thead{display:none;}
+  table.tbl.tarj,table.tbl.tarj tbody,table.tbl.tarj tr,table.tbl.tarj td{display:block;width:100%;}
+  table.tbl.tarj tr{background:var(--surface);border-radius:12px;box-shadow:var(--sh1);margin:0 0 8px;padding:9px 12px;}
+  table.tbl.tarj tr:hover td{background:none;}
+  table.tbl.tarj td{padding:3px 0!important;border:none!important;white-space:normal!important;text-align:right!important;
+    font-size:12.5px;min-width:0;overflow-wrap:anywhere;}
+  table.tbl.tarj td::after{content:'';display:block;clear:both;}
+  table.tbl.tarj td::before{content:attr(data-label);float:left;color:var(--text3);font-weight:500;text-align:left;max-width:50%;margin-right:12px;}
+  table.tbl.tarj td.tt{display:block;text-align:left!important;font-size:13.5px;font-weight:650;padding-bottom:5px!important;}
+  table.tbl.tarj td.tt::before,table.tbl.tarj td.tfull::before,table.tbl.tarj td[data-label=""]::before{content:none;}
+  table.tbl.tarj td[data-label=""]:has(button){padding-top:6px!important;}
+  table.tbl.tarj td.tfull{display:block;text-align:left!important;font-weight:700;background:none!important;padding:2px 0!important;}
+  table.tbl.tarj tr:has(> td.tfull){background:none;box-shadow:none;padding:8px 2px 2px;margin:4px 0 0;}
+  table.tbl.tarj td:empty{display:none;}
+  .tw:has(> table.tbl.tarj){border:none;overflow:visible;}
+}
 
 /* MISC */
 .mono{font-family:var(--ui);font-variant-numeric:tabular-nums;}
@@ -1143,7 +1163,7 @@ nav{padding-top:env(safe-area-inset-top);}
         oninput="pinClear()" onkeydown="if(event.key==='Enter')checkPIN()" style="padding-right:46px;">
       <!-- Ver contraseña: el error #1 de login en tablet es el tecleo a ciegas -->
       <button type="button" onclick="const i=$('pin-input');i.type=i.type==='password'?'text':'password';this.innerHTML=i.type==='password'?'<svg class=\'ic\'><use href=\'#i-eye\'/></svg>':'<svg class=\'ic\'><use href=\'#i-eyeoff\'/></svg>';i.focus();"
-        style="position:absolute;right:8px;top:50%;transform:translateY(-50%);background:none;border:none;font-size:20px;cursor:pointer;padding:6px;line-height:1;color:var(--text3);"><svg class="ic"><use href="#i-eye"/></svg></button>
+        style="position:absolute;right:8px;top:50%;transform:translateY(-50%);background:none;border:none;font-size:20px;cursor:pointer;padding:6px;line-height:1;color:var(--text3);"><svg class="ic" viewBox="0 0 24 24"><use href="#i-eye"/></svg></button>
     </div>
     <button class="btn bp bfull" id="pin-ok" onclick="checkPIN()" style="margin-bottom:8px;">Entrar</button>
     <button class="btn bs bfull bsm" onclick="closePIN()">Cancelar</button>
@@ -1153,13 +1173,13 @@ nav{padding-top:env(safe-area-inset-top);}
 <!-- ══ CHECK-IN MODAL ══ -->
 <div id="rc-modal" style="display:none;" class="modal-bg">
   <div class="modal" style="max-width:520px;">
-    <div class="modal-head"><span class="modal-title" id="rc-titulo">Recibir</span><button class="btn bs bxs" onclick="$('rc-modal').style.display='none'"><svg class="ic"><use href="#i-x"/></svg></button></div>
+    <div class="modal-head"><span class="modal-title" id="rc-titulo">Recibir</span><button class="btn bs bxs" onclick="$('rc-modal').style.display='none'"><svg class="ic" viewBox="0 0 24 24"><use href="#i-x"/></svg></button></div>
     <div id="rc-body"></div>
   </div>
 </div>
 <div id="tk-modal" style="display:none;" class="modal-bg">
   <div class="modal" style="max-width:780px;">
-    <div class="modal-head"><span class="modal-title"><svg class="ic"><use href="#i-receipt"/></svg> Subir ticket</span><button class="btn bs bxs" onclick="tkCerrar()"><svg class="ic"><use href="#i-x"/></svg></button></div>
+    <div class="modal-head"><span class="modal-title"><svg class="ic" viewBox="0 0 24 24"><use href="#i-receipt"/></svg> Subir ticket</span><button class="btn bs bxs" onclick="tkCerrar()"><svg class="ic" viewBox="0 0 24 24"><use href="#i-x"/></svg></button></div>
     <div id="tk-body"></div>
   </div>
 </div>
@@ -1182,7 +1202,7 @@ nav{padding-top:env(safe-area-inset-top);}
 </style>
 <div id="checkin-modal" style="display:none;" class="modal-bg" onclick="if(event.target===this)this.style.display='none'">
   <div class="modal" style="max-width:360px;text-align:center;">
-    <div class="modal-head"><span class="modal-title"><svg class="ic"><use href="#i-pin"/></svg> Check-in</span><button class="btn bs bxs" onclick="$('checkin-modal').style.display='none'"><svg class="ic"><use href="#i-x"/></svg></button></div>
+    <div class="modal-head"><span class="modal-title"><svg class="ic" viewBox="0 0 24 24"><use href="#i-pin"/></svg> Check-in</span><button class="btn bs bxs" onclick="$('checkin-modal').style.display='none'"><svg class="ic" viewBox="0 0 24 24"><use href="#i-x"/></svg></button></div>
     <div id="checkin-modal-content"></div>
   </div>
 </div>
@@ -1255,46 +1275,46 @@ nav{padding-top:env(safe-area-inset-top);}
        3 menús por dominio. canAccess sigue ocultando por rol (los grupos
        sin hijos visibles se ocultan solos en updateNavForSession). -->
   <div class="ntabs">
-    <button class="ntab active" onclick="go('dashboard')"><svg class="ic"><use href="#i-home"/></svg> Inicio</button>
-    <button class="ntab" onclick="go('pos')"><svg class="ic"><use href="#i-cart"/></svg> Ventas</button>
-    <button class="ntab" onclick="go('ordenes')"><svg class="ic"><use href="#i-bell"/></svg> Órdenes <span id="ord-nav-cnt" class="badge xg" style="display:none;margin-left:3px;"></span></button>
-    <button class="ntab" onclick="go('caja')"><svg class="ic"><use href="#i-cash"/></svg> Caja</button>
-    <button class="ntab" onclick="go('inventario')"><svg class="ic"><use href="#i-box"/></svg> Inventario</button>
+    <button class="ntab active" onclick="go('dashboard')"><svg class="ic" viewBox="0 0 24 24"><use href="#i-home"/></svg> Inicio</button>
+    <button class="ntab" onclick="go('pos')"><svg class="ic" viewBox="0 0 24 24"><use href="#i-cart"/></svg> Ventas</button>
+    <button class="ntab" onclick="go('ordenes')"><svg class="ic" viewBox="0 0 24 24"><use href="#i-bell"/></svg> Órdenes <span id="ord-nav-cnt" class="badge xg" style="display:none;margin-left:3px;"></span></button>
+    <button class="ntab" onclick="go('caja')"><svg class="ic" viewBox="0 0 24 24"><use href="#i-cash"/></svg> Caja</button>
+    <button class="ntab" onclick="go('inventario')"><svg class="ic" viewBox="0 0 24 24"><use href="#i-box"/></svg> Inventario</button>
     <div class="nav-group">
-      <button class="nav-group-btn" onclick="toggleNavGroup(this)"><svg class="ic"><use href="#i-briefcase"/></svg> Finanzas <span class="nav-caret">▾</span></button>
+      <button class="nav-group-btn" onclick="toggleNavGroup(this)"><svg class="ic" viewBox="0 0 24 24"><use href="#i-briefcase"/></svg> Finanzas <span class="nav-caret">▾</span></button>
       <div class="nav-drop">
-        <button class="ntab" data-compras="1" onclick="goCompras()"><svg class="ic"><use href="#i-basket"/></svg> Compras y gastos</button>
-        <button class="ntab" onclick="go('reportes')"><svg class="ic"><use href="#i-chart"/></svg> Reportes</button>
-        <button class="ntab" onclick="go('kpis')"><svg class="ic"><use href="#i-trend"/></svg> KPIs</button>
-        <button class="ntab" onclick="go('nomina')"><svg class="ic"><use href="#i-people"/></svg> Nómina</button>
+        <button class="ntab" data-compras="1" onclick="goCompras()"><svg class="ic" viewBox="0 0 24 24"><use href="#i-basket"/></svg> Compras y gastos</button>
+        <button class="ntab" onclick="go('reportes')"><svg class="ic" viewBox="0 0 24 24"><use href="#i-chart"/></svg> Reportes</button>
+        <button class="ntab" onclick="go('kpis')"><svg class="ic" viewBox="0 0 24 24"><use href="#i-trend"/></svg> KPIs</button>
+        <button class="ntab" onclick="go('nomina')"><svg class="ic" viewBox="0 0 24 24"><use href="#i-people"/></svg> Nómina</button>
       </div>
     </div>
     <div class="nav-group">
-      <button class="nav-group-btn" onclick="toggleNavGroup(this)"><svg class="ic"><use href="#i-people"/></svg> Personas <span class="nav-caret">▾</span></button>
+      <button class="nav-group-btn" onclick="toggleNavGroup(this)"><svg class="ic" viewBox="0 0 24 24"><use href="#i-people"/></svg> Personas <span class="nav-caret">▾</span></button>
       <div class="nav-drop">
-        <button class="ntab" onclick="go('miperfil')"><svg class="ic"><use href="#i-user"/></svg> Mi Perfil</button>
-        <button class="ntab" onclick="go('reloj')"><svg class="ic"><use href="#i-clock"/></svg> Reloj</button>
-        <button class="ntab" onclick="go('cierre')"><svg class="ic"><use href="#i-coins"/></svg> Cierre</button>
-        <button class="ntab" onclick="go('clientes')"><svg class="ic"><use href="#i-people"/></svg> Clientes</button>
-        <button class="ntab" onclick="go('vendedores')"><svg class="ic"><use href="#i-trophy"/></svg> Vendedores</button>
-        <button class="ntab" onclick="go('suscriptores')"><svg class="ic"><use href="#i-leaf"/></svg> Suscriptores</button>
+        <button class="ntab" onclick="go('miperfil')"><svg class="ic" viewBox="0 0 24 24"><use href="#i-user"/></svg> Mi Perfil</button>
+        <button class="ntab" onclick="go('reloj')"><svg class="ic" viewBox="0 0 24 24"><use href="#i-clock"/></svg> Reloj</button>
+        <button class="ntab" onclick="go('cierre')"><svg class="ic" viewBox="0 0 24 24"><use href="#i-coins"/></svg> Cierre</button>
+        <button class="ntab" onclick="go('clientes')"><svg class="ic" viewBox="0 0 24 24"><use href="#i-people"/></svg> Clientes</button>
+        <button class="ntab" onclick="go('vendedores')"><svg class="ic" viewBox="0 0 24 24"><use href="#i-trophy"/></svg> Vendedores</button>
+        <button class="ntab" onclick="go('suscriptores')"><svg class="ic" viewBox="0 0 24 24"><use href="#i-leaf"/></svg> Suscriptores</button>
       </div>
     </div>
     <div class="nav-group">
-      <button class="nav-group-btn" onclick="toggleNavGroup(this)"><svg class="ic"><use href="#i-gear"/></svg> Sistema <span class="nav-caret">▾</span></button>
+      <button class="nav-group-btn" onclick="toggleNavGroup(this)"><svg class="ic" viewBox="0 0 24 24"><use href="#i-gear"/></svg> Sistema <span class="nav-caret">▾</span></button>
       <div class="nav-drop">
-        <button class="ntab" onclick="go('historial')"><svg class="ic"><use href="#i-list"/></svg> Historial</button>
-        <button class="ntab" onclick="go('recetas')"><svg class="ic"><use href="#i-book"/></svg> Recetas</button>
-        <button class="ntab" onclick="go('config')"><svg class="ic"><use href="#i-gear"/></svg> Config</button>
-        <button class="ntab" onclick="go('ajustes')"><svg class="ic"><use href="#i-wrench"/></svg> Ajustes</button>
+        <button class="ntab" onclick="go('historial')"><svg class="ic" viewBox="0 0 24 24"><use href="#i-list"/></svg> Historial</button>
+        <button class="ntab" onclick="go('recetas')"><svg class="ic" viewBox="0 0 24 24"><use href="#i-book"/></svg> Recetas</button>
+        <button class="ntab" onclick="go('config')"><svg class="ic" viewBox="0 0 24 24"><use href="#i-gear"/></svg> Config</button>
+        <button class="ntab" onclick="go('ajustes')"><svg class="ic" viewBox="0 0 24 24"><use href="#i-wrench"/></svg> Ajustes</button>
       </div>
     </div>
   </div>
   <div class="nright">
     <span id="navDate"></span>
     <span class="nbadge" id="nav-alerta" onclick="go('inventario')"></span>
-    <button id="btn-buscar" onclick="abrirBuscador()" title="Buscar (Ctrl+K)" aria-label="Buscar" style="background:none;border:none;cursor:pointer;padding:4px;color:var(--text2);display:inline-flex;align-items:center;"><svg class="ic" style="width:18px;height:18px;"><use href="#i-search"/></svg></button>
-    <button id="theme-toggle" onclick="toggleTheme()" title="Cambiar tema claro/oscuro" style="background:none;border:none;cursor:pointer;padding:4px;color:var(--text2);display:inline-flex;align-items:center;"><svg class="ic" style="width:17px;height:17px;"><use href="#i-moon"/></svg></button>
+    <button id="btn-buscar" onclick="abrirBuscador()" title="Buscar (Ctrl+K)" aria-label="Buscar" style="background:none;border:none;cursor:pointer;padding:4px;color:var(--text2);display:inline-flex;align-items:center;"><svg class="ic" viewBox="0 0 24 24" style="width:18px;height:18px;"><use href="#i-search"/></svg></button>
+    <button id="theme-toggle" onclick="toggleTheme()" title="Cambiar tema claro/oscuro" style="background:none;border:none;cursor:pointer;padding:4px;color:var(--text2);display:inline-flex;align-items:center;"><svg class="ic" viewBox="0 0 24 24" style="width:17px;height:17px;"><use href="#i-moon"/></svg></button>
     <span id="conn-status" class="conn-dot" title="Estado de conexión"></span>
     <div class="sess-badge" id="sess-badge" onclick="lockApp()" title="Cerrar sesión">
       <div class="sess-av" id="sess-av" style="background:var(--accent);">?</div>
@@ -1306,33 +1326,33 @@ nav{padding-top:env(safe-area-inset-top);}
 <!-- Orden por frecuencia de uso: lo operativo primero, lo administrativo después.
      canAccess oculta lo restringido: las empleadas ven Ventas/Órdenes/Inventario/Reloj/Perfil -->
 <div class="mnav">
-  <button class="mnbtn active" onclick="go('pos')"><span class="mni"><svg class="ic"><use href="#i-cart"/></svg></span>Ventas</button>
-  <button class="mnbtn" onclick="go('ordenes')"><span class="mni"><svg class="ic"><use href="#i-bell"/></svg></span>Órdenes</button>
-  <button class="mnbtn" onclick="go('caja')"><span class="mni"><svg class="ic"><use href="#i-cash"/></svg></span>Caja</button>
-  <button class="mnbtn" data-compras="1" onclick="goCompras()"><span class="mni"><svg class="ic"><use href="#i-basket"/></svg></span>Compras</button>
-  <button class="mnbtn" onclick="go('inventario')"><span class="mni"><svg class="ic"><use href="#i-box"/></svg></span>Inventario</button>
-  <button class="mnbtn" onclick="go('dashboard')"><span class="mni"><svg class="ic"><use href="#i-home"/></svg></span>Inicio</button>
-  <button class="mnbtn" onclick="go('reloj')"><span class="mni"><svg class="ic"><use href="#i-clock"/></svg></span>Reloj</button>
-  <button class="mnbtn" onclick="go('cierre')"><span class="mni"><svg class="ic"><use href="#i-coins"/></svg></span>Cierre</button>
-  <button class="mnbtn" onclick="go('miperfil')"><span class="mni"><svg class="ic"><use href="#i-user"/></svg></span>Perfil</button>
-  <button class="mnbtn" onclick="go('nomina')"><span class="mni"><svg class="ic"><use href="#i-people"/></svg></span>Nómina</button>
-  <button class="mnbtn" onclick="go('ajustes')"><span class="mni"><svg class="ic"><use href="#i-wrench"/></svg></span>Ajustes</button>
-  <button class="mnbtn" id="mnav-mas" onclick="abrirMas()" style="display:none;"><span class="mni"><svg class="ic"><use href="#i-list"/></svg></span>Más</button>
+  <button class="mnbtn active" onclick="go('pos')"><span class="mni"><svg class="ic" viewBox="0 0 24 24"><use href="#i-cart"/></svg></span>Ventas</button>
+  <button class="mnbtn" onclick="go('ordenes')"><span class="mni"><svg class="ic" viewBox="0 0 24 24"><use href="#i-bell"/></svg></span>Órdenes</button>
+  <button class="mnbtn" onclick="go('caja')"><span class="mni"><svg class="ic" viewBox="0 0 24 24"><use href="#i-cash"/></svg></span>Caja</button>
+  <button class="mnbtn" data-compras="1" onclick="goCompras()"><span class="mni"><svg class="ic" viewBox="0 0 24 24"><use href="#i-basket"/></svg></span>Compras</button>
+  <button class="mnbtn" onclick="go('inventario')"><span class="mni"><svg class="ic" viewBox="0 0 24 24"><use href="#i-box"/></svg></span>Inventario</button>
+  <button class="mnbtn" onclick="go('dashboard')"><span class="mni"><svg class="ic" viewBox="0 0 24 24"><use href="#i-home"/></svg></span>Inicio</button>
+  <button class="mnbtn" onclick="go('reloj')"><span class="mni"><svg class="ic" viewBox="0 0 24 24"><use href="#i-clock"/></svg></span>Reloj</button>
+  <button class="mnbtn" onclick="go('cierre')"><span class="mni"><svg class="ic" viewBox="0 0 24 24"><use href="#i-coins"/></svg></span>Cierre</button>
+  <button class="mnbtn" onclick="go('miperfil')"><span class="mni"><svg class="ic" viewBox="0 0 24 24"><use href="#i-user"/></svg></span>Perfil</button>
+  <button class="mnbtn" onclick="go('nomina')"><span class="mni"><svg class="ic" viewBox="0 0 24 24"><use href="#i-people"/></svg></span>Nómina</button>
+  <button class="mnbtn" onclick="go('ajustes')"><span class="mni"><svg class="ic" viewBox="0 0 24 24"><use href="#i-wrench"/></svg></span>Ajustes</button>
+  <button class="mnbtn" id="mnav-mas" onclick="abrirMas()" style="display:none;"><span class="mni"><svg class="ic" viewBox="0 0 24 24"><use href="#i-list"/></svg></span>Más</button>
 </div>
 <!-- Buscador (v16.01): pantallas, acciones, insumos, productos, gastos, clientes y días -->
 <div id="busca-modal" class="modal-bg" style="display:none;align-items:flex-start;" onclick="if(event.target===this)cerrarBuscador()">
   <div class="modal" style="max-width:560px;margin-top:8vh;">
     <div style="display:flex;gap:8px;align-items:center;">
-      <svg class="ic" style="width:18px;height:18px;color:var(--text3);"><use href="#i-search"/></svg>
+      <svg class="ic" viewBox="0 0 24 24" style="width:18px;height:18px;color:var(--text3);"><use href="#i-search"/></svg>
       <input id="busca-q" type="search" autocomplete="off" placeholder="Buscar" oninput="renderBuscador()" style="flex:1;font-size:16px;">
-      <button class="btn bs bxs" onclick="cerrarBuscador()" aria-label="Cerrar"><svg class="ic"><use href="#i-x"/></svg></button>
+      <button class="btn bs bxs" onclick="cerrarBuscador()" aria-label="Cerrar"><svg class="ic" viewBox="0 0 24 24"><use href="#i-x"/></svg></button>
     </div>
     <div id="busca-res" style="max-height:62vh;overflow-y:auto;margin-top:6px;"></div>
   </div>
 </div>
 <div id="mas-sheet" class="modal-bg" style="display:none;" onclick="if(event.target===this)this.style.display='none'">
   <div class="modal" style="max-width:520px;">
-    <div class="modal-head"><span class="modal-title">Menú</span><button class="btn bs bxs" onclick="$('mas-sheet').style.display='none'"><svg class="ic"><use href="#i-x"/></svg></button></div>
+    <div class="modal-head"><span class="modal-title">Menú</span><button class="btn bs bxs" onclick="$('mas-sheet').style.display='none'"><svg class="ic" viewBox="0 0 24 24"><use href="#i-x"/></svg></button></div>
     <div id="mas-body"></div>
   </div>
 </div>
@@ -1425,7 +1445,7 @@ nav{padding-top:env(safe-area-inset-top);}
 <!-- ══ RELOJ CHECADOR ══ -->
 <div id="page-reloj" class="page">
   <div class="sh"><span class="st">Reloj Checador</span>
-    <button class="btn bor bsm" id="btn-reg-asist" onclick="registroAsistenciaPDF()" style="display:none;"><svg class="ic"><use href="#i-download"/></svg> Registro de asistencia (contador)</button>
+    <button class="btn bor bsm" id="btn-reg-asist" onclick="registroAsistenciaPDF()" style="display:none;"><svg class="ic" viewBox="0 0 24 24"><use href="#i-download"/></svg> Registro de asistencia (contador)</button>
   </div>
   <!-- Reloj en tiempo real -->
   <div class="card" style="text-align:center;margin-bottom:12px;padding:18px;">
@@ -1440,7 +1460,7 @@ nav{padding-top:env(safe-area-inset-top);}
       <span class="ct" style="margin-bottom:0;">Reporte Semanal de Horas</span>
       <div style="display:flex;gap:6px;align-items:center;">
         <select id="reloj-sem" onchange="renderReloj()" style="width:auto;padding:5px 8px;font-size:11.5px;"></select>
-        <button class="btn bg bsm" onclick="pdfReporteHoras()"><svg class="ic"><use href="#i-download"/></svg> PDF</button>
+        <button class="btn bg bsm" onclick="pdfReporteHoras()"><svg class="ic" viewBox="0 0 24 24"><use href="#i-download"/></svg> PDF</button>
       </div>
     </div>
     <div class="tw" style="margin-top:10px;" id="reloj-week-table"></div>
@@ -1451,7 +1471,7 @@ nav{padding-top:env(safe-area-inset-top);}
 
 <!-- ══ MI PERFIL (empleadas) ══ -->
 <div id="page-miperfil" class="page">
-  <div class="sh"><span class="st"><svg class="ic"><use href="#i-user"/></svg> Mi Perfil</span>
+  <div class="sh"><span class="st"><svg class="ic" viewBox="0 0 24 24"><use href="#i-user"/></svg> Mi Perfil</span>
     <div style="display:flex;gap:10px;align-items:center;">
       <select id="mp-selector" onchange="renderMiPerfil()" style="display:none;width:auto;padding:5px 8px;font-size:12.5px;"></select>
       <span id="mp-nombre" style="font-size:13.5px;color:var(--text3);"></span>
@@ -1492,7 +1512,7 @@ nav{padding-top:env(safe-area-inset-top);}
 <!-- ══ KPIs ESTRATÉGICOS ══ -->
 <div id="page-kpis" class="page">
   <div class="sh">
-    <span class="st"><svg class="ic"><use href="#i-trend"/></svg> KPIs Estratégicos</span>
+    <span class="st"><svg class="ic" viewBox="0 0 24 24"><use href="#i-trend"/></svg> KPIs Estratégicos</span>
     <span id="kpi-readonly-badge" style="display:none;font-size:11.5px;color:var(--text3);background:var(--surface2);padding:3px 10px;border-radius:12px;">Solo lectura</span>
   </div>
 
@@ -1507,15 +1527,15 @@ nav{padding-top:env(safe-area-inset-top);}
     </select>
     <div style="flex:1;"></div>
     <button class="btn bs bsm" onclick="kpiCapturarNPS()" id="kpi-btn-nps">+ Capturar NPS</button>
-    <button class="btn bp bsm" onclick="kpiAbrirTargets()" id="kpi-btn-targets"><svg class="ic"><use href="#i-gear"/></svg> Targets</button>
+    <button class="btn bp bsm" onclick="kpiAbrirTargets()" id="kpi-btn-targets"><svg class="ic" viewBox="0 0 24 24"><use href="#i-gear"/></svg> Targets</button>
   </div>
 
   <!-- Tabs -->
   <div class="kpi-tabs">
-    <button class="kpi-tab on" onclick="setKpiTab('comerciales')" data-tab="comerciales"><svg class="ic"><use href="#i-coins"/></svg> Comerciales</button>
+    <button class="kpi-tab on" onclick="setKpiTab('comerciales')" data-tab="comerciales"><svg class="ic" viewBox="0 0 24 24"><use href="#i-coins"/></svg> Comerciales</button>
     <button class="kpi-tab" onclick="setKpiTab('marketing')" data-tab="marketing">Marketing</button>
-    <button class="kpi-tab" onclick="setKpiTab('operacion')" data-tab="operacion"><svg class="ic"><use href="#i-gear"/></svg> Operación</button>
-    <button class="kpi-tab" onclick="setKpiTab('financieros')" data-tab="financieros"><svg class="ic"><use href="#i-chart"/></svg> Financieros</button>
+    <button class="kpi-tab" onclick="setKpiTab('operacion')" data-tab="operacion"><svg class="ic" viewBox="0 0 24 24"><use href="#i-gear"/></svg> Operación</button>
+    <button class="kpi-tab" onclick="setKpiTab('financieros')" data-tab="financieros"><svg class="ic" viewBox="0 0 24 24"><use href="#i-chart"/></svg> Financieros</button>
   </div>
 
   <!-- Contenido de cada pestaña -->
@@ -1525,7 +1545,7 @@ nav{padding-top:env(safe-area-inset-top);}
 <!-- Modal: Capturar NPS -->
 <div class="modal-bg" id="kpi-nps-modal" style="display:none;" onclick="if(event.target===this)this.style.display='none'">
   <div class="modal" style="max-width:380px;text-align:center;">
-    <div class="modal-head"><span class="modal-title"><svg class="ic"><use href="#i-chart"/></svg> Capturar NPS</span><button class="btn bs bxs" onclick="$('kpi-nps-modal').style.display='none'"><svg class="ic"><use href="#i-x"/></svg></button></div>
+    <div class="modal-head"><span class="modal-title"><svg class="ic" viewBox="0 0 24 24"><use href="#i-chart"/></svg> Capturar NPS</span><button class="btn bs bxs" onclick="$('kpi-nps-modal').style.display='none'"><svg class="ic" viewBox="0 0 24 24"><use href="#i-x"/></svg></button></div>
     <p style="font-size:12.5px;color:var(--text2);margin-bottom:12px;">Pregunta: "¿Qué tan probable es que recomiendes el negocio?" (0-10)</p>
     <div class="fg"><label>Respuesta (0-10)</label>
       <input type="number" id="kpi-nps-val" min="0" max="10" placeholder="0-10" style="font-size:26px;font-weight:700;text-align:center;padding:14px;" autofocus>
@@ -1541,7 +1561,7 @@ nav{padding-top:env(safe-area-inset-top);}
 <!-- Modal: Editar Targets -->
 <div class="modal-bg" id="kpi-targets-modal" style="display:none;" onclick="if(event.target===this)this.style.display='none'">
   <div class="modal" style="max-width:480px;">
-    <div class="modal-head"><span class="modal-title"><svg class="ic"><use href="#i-gear"/></svg> Configurar Targets</span><button class="btn bs bxs" onclick="$('kpi-targets-modal').style.display='none'"><svg class="ic"><use href="#i-x"/></svg></button></div>
+    <div class="modal-head"><span class="modal-title"><svg class="ic" viewBox="0 0 24 24"><use href="#i-gear"/></svg> Configurar Targets</span><button class="btn bs bxs" onclick="$('kpi-targets-modal').style.display='none'"><svg class="ic" viewBox="0 0 24 24"><use href="#i-x"/></svg></button></div>
     <p style="font-size:11.5px;color:var(--text2);margin-bottom:14px;">Define las metas de cada KPI. Los semáforos se calculan vs estos valores.</p>
     <div class="ii">
       <div class="fg"><label>Ticket promedio ($)</label><input type="number" id="tgt-ticketPromedio" class="kpi-target-input"></div>
@@ -1579,7 +1599,7 @@ nav{padding-top:env(safe-area-inset-top);}
         </div>
         <div style="display:flex;gap:8px;margin-bottom:8px;">
           <input id="pos-q" placeholder="Buscar producto…" oninput="renderPOS()" style="font-size:13.5px;flex:1;">
-          <button class="btn bs bsm" onclick="go('historial')"><svg class="ic"><use href="#i-list"/></svg> Ventas</button>
+          <button class="btn bs bsm" onclick="go('historial')"><svg class="ic" viewBox="0 0 24 24"><use href="#i-list"/></svg> Ventas</button>
         </div>
         <div class="pos-cats" id="pcats"></div>
         <!-- Aviso de caja sin apertura: visible hasta que se registre el fondo del día -->
@@ -1630,28 +1650,28 @@ nav{padding-top:env(safe-area-inset-top);}
       </div>
       <div class="op-actions">
         <div class="pago-row">
-          <button class="btn bp bfull" onclick="abrirCobro()" style="gap:6px;"><svg class="ic"><use href="#i-cash"/></svg> Efectivo</button>
-          <button class="btn bbl bfull" onclick="cobrarTarjeta()" style="gap:6px;"><svg class="ic"><use href="#i-card"/></svg> Tarjeta</button>
+          <button class="btn bp bfull" onclick="abrirCobro()" style="gap:6px;"><svg class="ic" viewBox="0 0 24 24"><use href="#i-cash"/></svg> Efectivo</button>
+          <button class="btn bbl bfull" onclick="cobrarTarjeta()" style="gap:6px;"><svg class="ic" viewBox="0 0 24 24"><use href="#i-card"/></svg> Tarjeta</button>
         </div>
-        <button class="btn bs bfull bsm" onclick="abrirDividir()" style="margin-top:6px;"><svg class="ic"><use href="#i-receipt"/></svg> Dividir cuenta / pago mixto</button>
+        <button class="btn bs bfull bsm" onclick="abrirDividir()" style="margin-top:6px;"><svg class="ic" viewBox="0 0 24 24"><use href="#i-receipt"/></svg> Dividir cuenta / pago mixto</button>
         <div style="display:flex;gap:6px;">
           <button class="btn bs bfull bsm" onclick="clearOrder()">Limpiar</button>
-          <button class="btn bs bfull bsm" onclick="reprintLastTicket()" title="Reimprimir último ticket"><svg class="ic"><use href="#i-printer"/></svg> Reimprimir</button>
+          <button class="btn bs bfull bsm" onclick="reprintLastTicket()" title="Reimprimir último ticket"><svg class="ic" viewBox="0 0 24 24"><use href="#i-printer"/></svg> Reimprimir</button>
         </div>
       </div>
     </div>
   </div>
 </div>
-<button class="fab" id="fab-order" onclick="toggleOP()"><svg class="ic"><use href="#i-cart"/></svg> </button>
+<button class="fab" id="fab-order" onclick="toggleOP()"><svg class="ic" viewBox="0 0 24 24"><use href="#i-cart"/></svg> </button>
 
 <!-- ══ ÓRDENES EN PREPARACIÓN (KDS) ══ -->
 <div id="page-ordenes" class="page">
   <div class="sh">
-    <span class="st"><svg class="ic"><use href="#i-bell"/></svg> Órdenes</span>
+    <span class="st"><svg class="ic" viewBox="0 0 24 24"><use href="#i-bell"/></svg> Órdenes</span>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
       <input id="ord-q" placeholder="Folio, cliente o producto…" oninput="ordSetQ(this.value)" style="width:210px;padding:6px 10px;font-size:12.5px;">
       <select id="ord-cajero" onchange="ordSetCajero(this.value)" style="width:auto;padding:6px 8px;font-size:12.5px;"><option value="">Todos los cajeros</option></select>
-      <button class="btn bs bsm" id="ord-cfg-btn" onclick="toggleOrdCfg()" style="display:none;"><svg class="ic"><use href="#i-gear"/></svg> Tiempos</button>
+      <button class="btn bs bsm" id="ord-cfg-btn" onclick="toggleOrdCfg()" style="display:none;"><svg class="ic" viewBox="0 0 24 24"><use href="#i-gear"/></svg> Tiempos</button>
       <button class="btn bor bsm" id="ord-kds-btn" onclick="toggleKDS()">Cocina</button>
     </div>
   </div>
@@ -1675,12 +1695,12 @@ nav{padding-top:env(safe-area-inset-top);}
 <!-- ══ MODO MERCADO — compras desde el celular ══ -->
 <div id="page-mercado" class="page">
   <div class="sh">
-    <span class="st"><svg class="ic"><use href="#i-basket"/></svg> Compras</span>
+    <span class="st"><svg class="ic" viewBox="0 0 24 24"><use href="#i-basket"/></svg> Compras</span>
     <span style="font-size:11.5px;color:var(--text3);">captura en el mercado y se actualizan gasto, inventario y costos</span>
   </div>
   <div class="card" id="mc-tk-card" style="margin-bottom:10px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
     <div style="flex:1;min-width:200px;">
-      <div class="ct" style="margin-bottom:3px;"><svg class="ic"><use href="#i-receipt"/></svg> ¿Tienes el ticket?</div>
+      <div class="ct" style="margin-bottom:3px;"><svg class="ic" viewBox="0 0 24 24"><use href="#i-receipt"/></svg> ¿Tienes el ticket?</div>
       <div style="font-size:12.5px;color:var(--text2);line-height:1.45;">Toma la foto o sube el PDF y el sistema lo captura por ti.</div>
     </div>
     <button class="btn bp" onclick="tkAbrir()">Subir foto o PDF</button>
@@ -1725,8 +1745,8 @@ nav{padding-top:env(safe-area-inset-top);}
       <select id="vh-vend" onchange="renderHistorial()" style="width:auto;padding:5px 8px;font-size:12.5px;">
         <option value="">Todos los vendedores</option>
       </select>
-      <button class="btn bs bsm" onclick="csvX('ventas')"><svg class="ic"><use href="#i-download"/></svg> CSV</button>
-      <button class="btn bp bsm" onclick="excelVentasDia()"><svg class="ic"><use href="#i-chart"/></svg> Excel Día</button>
+      <button class="btn bs bsm" onclick="csvX('ventas')"><svg class="ic" viewBox="0 0 24 24"><use href="#i-download"/></svg> CSV</button>
+      <button class="btn bp bsm" onclick="excelVentasDia()"><svg class="ic" viewBox="0 0 24 24"><use href="#i-chart"/></svg> Excel Día</button>
     </div>
   </div>
   <div class="g4" style="margin-bottom:12px;">
@@ -1741,13 +1761,13 @@ nav{padding-top:env(safe-area-inset-top);}
 <!-- ══ CAJA ══ -->
 <!-- Cierre a ciegas: la cajera cuenta y no ve lo que se esperaba -->
 <div id="page-cierre" class="page">
-  <div class="sh"><span class="st"><svg class="ic"><use href="#i-coins"/></svg> Cierre de caja</span></div>
+  <div class="sh"><span class="st"><svg class="ic" viewBox="0 0 24 24"><use href="#i-coins"/></svg> Cierre de caja</span></div>
   <div class="card" style="max-width:520px;margin:0 auto;">
     <div id="cierre-estado"></div>
     <!-- v15.96: el conteo pendiente se avisa AQUÍ, sin sacar a nadie del cierre -->
     <div id="cierre-conteo" style="display:none;background:var(--surface2);border-radius:var(--rsm);padding:11px 13px;margin-bottom:12px;">
       <div onclick="irAConteo()" style="cursor:pointer;display:flex;gap:10px;align-items:center;">
-        <svg class="ic" style="width:20px;height:20px;color:var(--gold);flex:none;"><use href="#i-list"/></svg>
+        <svg class="ic" viewBox="0 0 24 24" style="width:20px;height:20px;color:var(--gold);flex:none;"><use href="#i-list"/></svg>
         <div style="flex:1;min-width:0;"><div style="font-size:13.5px;font-weight:650;">Falta el conteo de hoy</div>
         <div style="font-size:12.5px;color:var(--text2);" id="cierre-conteo-txt"></div></div>
         <span style="color:var(--text3);font-size:16px;">›</span></div>
@@ -1792,7 +1812,7 @@ nav{padding-top:env(safe-area-inset-top);}
 </div>
 
 <div id="page-caja" class="page">
-  <div class="sh"><span class="st"><svg class="ic"><use href="#i-coins"/></svg> Caja del Día</span>
+  <div class="sh"><span class="st"><svg class="ic" viewBox="0 0 24 24"><use href="#i-coins"/></svg> Caja del Día</span>
     <span style="font-size:11.5px;color:var(--text3);font-family:var(--ui);font-variant-numeric:tabular-nums;" id="corte-fecha-label"></span>
   </div>
 
@@ -1817,16 +1837,16 @@ nav{padding-top:env(safe-area-inset-top);}
       <div class="card corte-card" style="margin-bottom:12px;">
         <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:14px;">
           <div>
-            <div style="font-family:var(--ui);letter-spacing:-.021em;font-size:20px;font-weight:600;"><svg class="ic"><use href="#i-receipt"/></svg> Corte de Caja</div>
+            <div style="font-family:var(--ui);letter-spacing:-.021em;font-size:20px;font-weight:600;"><svg class="ic" viewBox="0 0 24 24"><use href="#i-receipt"/></svg> Corte de Caja</div>
             <div style="font-size:11.5px;color:var(--text3);">Tres pasos — el semáforo te dice si cuadraste</div>
           </div>
-          <button class="btn bs bxs" onclick="printUltimoCorte()" title="Imprimir último corte"><svg class="ic"><use href="#i-printer"/></svg> </button>
+          <button class="btn bs bxs" onclick="printUltimoCorte()" title="Imprimir último corte"><svg class="ic" viewBox="0 0 24 24"><use href="#i-printer"/></svg> </button>
         </div>
         <!-- Progreso -->
         <div class="corte-prog">
-          <div class="cp-dot" id="cp-1"><svg class="ic"><use href="#i-cash"/></svg> </div><div class="cp-line" id="cpl-1"></div>
-          <div class="cp-dot" id="cp-2"><svg class="ic"><use href="#i-card"/></svg> </div><div class="cp-line" id="cpl-2"></div>
-          <div class="cp-dot" id="cp-3"><svg class="ic"><use href="#i-check"/></svg></div>
+          <div class="cp-dot" id="cp-1"><svg class="ic" viewBox="0 0 24 24"><use href="#i-cash"/></svg> </div><div class="cp-line" id="cpl-1"></div>
+          <div class="cp-dot" id="cp-2"><svg class="ic" viewBox="0 0 24 24"><use href="#i-card"/></svg> </div><div class="cp-line" id="cpl-2"></div>
+          <div class="cp-dot" id="cp-3"><svg class="ic" viewBox="0 0 24 24"><use href="#i-check"/></svg></div>
         </div>
 
         <!-- PASO 1: Efectivo -->
@@ -1892,7 +1912,7 @@ nav{padding-top:env(safe-area-inset-top);}
         <!-- Resumen en vivo: referencia vs realidad, lado a lado -->
         <div class="corte-resumen">
           <div class="cr-col">
-            <div class="cr-title"><svg class="ic"><use href="#i-chart"/></svg> El sistema espera</div>
+            <div class="cr-title"><svg class="ic" viewBox="0 0 24 24"><use href="#i-chart"/></svg> El sistema espera</div>
             <div class="sr"><span>Fondo inicial</span><span class="mono ab fw7" id="corte-fondo">$0.00</span></div>
             <div class="sr"><span>Ventas efectivo</span><span class="mono ag fw7" id="corte-vef">$0.00</span></div>
             <div class="sr"><span>Depósitos</span><span class="mono ab" id="corte-dep">$0.00</span></div>
@@ -1902,7 +1922,7 @@ nav{padding-top:env(safe-area-inset-top);}
             <div class="sr"><span>Ventas · total</span><span class="mono fw7"><span id="corte-nventas">0</span> · <span id="corte-vtot">$0.00</span></span></div>
           </div>
           <div class="cr-col cr-real">
-            <div class="cr-title"><svg class="ic"><use href="#i-coins"/></svg> Ventas reales (pasos 1 y 2)</div>
+            <div class="cr-title"><svg class="ic" viewBox="0 0 24 24"><use href="#i-coins"/></svg> Ventas reales (pasos 1 y 2)</div>
             <div class="sr"><span>Efectivo real</span><span class="mono ag fw7" id="corte-ef-real">$0.00</span></div>
             <div class="sr"><span>Tarjeta real (sin propina)</span><span class="mono ay fw7" id="corte-tc-real-lbl">$0.00</span></div>
             <div class="cr-total naranja"><span>TOTAL REAL</span><span class="mono" id="corte-total-real">$0.00</span></div>
@@ -1914,7 +1934,7 @@ nav{padding-top:env(safe-area-inset-top);}
         <!-- Semáforo de descuadre: veredicto en vivo -->
         <div id="corte-conteo-aviso"></div>
         <div id="corte-semaforo" style="display:none;border-radius:var(--rsm);padding:12px 14px;margin-bottom:10px;font-weight:800;font-size:13.5px;text-align:center;"></div>
-        <button class="btn bp bfull" onclick="realizarCorte()" style="padding:15px;font-size:16px;font-weight:800;"><svg class="ic"><use href="#i-receipt"/></svg> Realizar Corte de Caja</button>
+        <button class="btn bp bfull" onclick="realizarCorte()" style="padding:15px;font-size:16px;font-weight:800;"><svg class="ic" viewBox="0 0 24 24"><use href="#i-receipt"/></svg> Realizar Corte de Caja</button>
       </div>
 
       <!-- ══ MOVIMIENTOS DE EFECTIVO ══ -->
@@ -1955,7 +1975,7 @@ nav{padding-top:env(safe-area-inset-top);}
       <!-- Historial Ventas por día (corte manual legacy) -->
       <div class="card">
         <div class="sh"><span class="ct" style="margin-bottom:0;">Ventas por Día</span>
-          <button class="btn bs bxs" onclick="csvX('caja')"><svg class="ic"><use href="#i-download"/></svg> CSV</button>
+          <button class="btn bs bxs" onclick="csvX('caja')"><svg class="ic" viewBox="0 0 24 24"><use href="#i-download"/></svg> CSV</button>
         </div>
         <div class="tw"><table class="tbl">
           <thead><tr><th>Fecha</th><th>Efvo</th><th>TC</th><th>Total</th><th></th></tr></thead>
@@ -1974,7 +1994,7 @@ nav{padding-top:env(safe-area-inset-top);}
      Sin tap-afuera: la decisión debe ser explícita (registrar o "ahora no"). -->
 <div id="apertura-modal" style="display:none;" class="modal-bg">
   <div class="modal" style="max-width:400px;text-align:center;">
-    <div class="modal-head"><span class="modal-title"><svg class="ic"><use href="#i-coins"/></svg> Apertura de Caja</span></div>
+    <div class="modal-head"><span class="modal-title"><svg class="ic" viewBox="0 0 24 24"><use href="#i-coins"/></svg> Apertura de Caja</span></div>
     <p style="font-size:12.5px;color:var(--text2);margin-bottom:6px;">Cuenta el efectivo del cajón y regístralo.</p>
     <p style="font-size:11.5px;color:var(--text3);margin-bottom:14px;">Se captura <b>una sola vez al día</b> — con este monto el corte de la noche cuadra solo.</p>
     <div class="fg"><label>¿Cuántos billetes de cada uno hay?</label>
@@ -1982,7 +2002,7 @@ nav{padding-top:env(safe-area-inset-top);}
       <input type="text" id="apertura-monto" readonly placeholder="$0.00" style="font-size:20px;font-weight:800;text-align:center;padding:12px;">
     </div>
     <div style="display:flex;gap:8px;">
-      <button class="btn bp bfull" onclick="confirmarApertura()" style="min-height:50px;font-size:13.5px;"><svg class="ic"><use href="#i-coins"/></svg> Registrar apertura</button>
+      <button class="btn bp bfull" onclick="confirmarApertura()" style="min-height:50px;font-size:13.5px;"><svg class="ic" viewBox="0 0 24 24"><use href="#i-coins"/></svg> Registrar apertura</button>
       <button class="btn bs" onclick="omitirApertura()" style="min-width:88px;">Ahora no</button>
     </div>
   </div>
@@ -2002,7 +2022,7 @@ nav{padding-top:env(safe-area-inset-top);}
   </div>
   <div class="card" style="margin-bottom:10px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
     <div style="flex:1;min-width:210px;">
-      <div class="ct" style="margin-bottom:3px;"><svg class="ic"><use href="#i-receipt"/></svg> Subir ticket</div>
+      <div class="ct" style="margin-bottom:3px;"><svg class="ic" viewBox="0 0 24 24"><use href="#i-receipt"/></svg> Subir ticket</div>
       <div style="font-size:12.5px;color:var(--text2);line-height:1.45;">Toma la foto del ticket o sube el PDF de la factura. El sistema lo lee y lo liga a tu inventario. Tú lo revisas y lo registras.</div>
     </div>
     <button class="btn bp" onclick="tkAbrir()">Subir foto o PDF</button>
@@ -2070,7 +2090,7 @@ nav{padding-top:env(safe-area-inset-top);}
           <option value="mantenimiento">Mant.</option><option value="marketing">Marketing</option>
           <option value="sub_neg">Suscripción</option><option value="varios">Varios</option>
         </select>
-        <button class="btn bs bsm" onclick="csvX('gastos')"><svg class="ic"><use href="#i-download"/></svg> CSV</button>
+        <button class="btn bs bsm" onclick="csvX('gastos')"><svg class="ic" viewBox="0 0 24 24"><use href="#i-download"/></svg> CSV</button>
       </div>
     </div>
     <div class="tw"><table class="tbl">
@@ -2157,13 +2177,13 @@ nav{padding-top:env(safe-area-inset-top);}
 <!-- ══ PROVEEDORES ══ -->
 <!-- ══ A5: CLIENTES (CRM ligero calculado desde ventas) ══ -->
 <div id="page-clientes" class="page">
-  <div class="sh"><span class="st"><svg class="ic"><use href="#i-people"/></svg> Clientes</span>
+  <div class="sh"><span class="st"><svg class="ic" viewBox="0 0 24 24"><use href="#i-people"/></svg> Clientes</span>
     <span style="font-size:11.5px;color:var(--text3);">Detectados por tel/nombre capturado en el POS</span>
   </div>
   <!-- Programa de lealtad: tarjetas, sellos y campañas -->
   <div class="card" style="margin-bottom:12px;padding:14px;">
     <div class="sh" style="margin-bottom:10px;"><span class="ct" style="margin-bottom:0;">Programa de Lealtad</span>
-      <button class="btn bs bsm" onclick="abrirCfgLealtad()"><svg class="ic"><use href="#i-gear"/></svg> Meta y premio</button>
+      <button class="btn bs bsm" onclick="abrirCfgLealtad()"><svg class="ic" viewBox="0 0 24 24"><use href="#i-gear"/></svg> Meta y premio</button>
     </div>
     <div style="display:grid;grid-template-columns:1fr 1fr 130px auto;gap:8px;margin-bottom:12px;">
       <input id="lp-nombre" placeholder="Nombre del cliente">
@@ -2236,7 +2256,7 @@ nav{padding-top:env(safe-area-inset-top);}
     <div class="sh"><span class="ct" style="margin-bottom:0;">Últimas compras registradas</span>
       <span style="font-size:11.5px;color:var(--text3);">Sale de Gastos · toda compra es un gasto del negocio</span></div>
     <div class="tw"><table class="tbl"><thead><tr><th>Fecha</th><th>Proveedor</th><th>Categoría</th><th>Ticket</th><th>Total</th></tr></thead><tbody id="pvtable"></tbody></table></div>
-    <div style="margin-top:8px;text-align:right;"><button class="btn bs bsm" onclick="csvX('gastos')"><svg class="ic"><use href="#i-download"/></svg> CSV de gastos</button></div>
+    <div style="margin-top:8px;text-align:right;"><button class="btn bs bsm" onclick="csvX('gastos')"><svg class="ic" viewBox="0 0 24 24"><use href="#i-download"/></svg> CSV de gastos</button></div>
   </div>
 </div>
 
@@ -2254,13 +2274,13 @@ nav{padding-top:env(safe-area-inset-top);}
     <div class="card" id="sbest"></div>
   </div>
   <div style="margin-top:10px;" id="sbcards"></div>
-  <div style="margin-top:8px;text-align:right;"><button class="btn bs bsm" onclick="csvX('subs')"><svg class="ic"><use href="#i-download"/></svg> CSV</button></div>
+  <div style="margin-top:8px;text-align:right;"><button class="btn bs bsm" onclick="csvX('subs')"><svg class="ic" viewBox="0 0 24 24"><use href="#i-download"/></svg> CSV</button></div>
 </div>
 
 <!-- ══ INVENTARIO ══ -->
 <div id="page-inventario" class="page">
   <div class="sh">
-    <span class="st"><svg class="ic"><use href="#i-box"/></svg> Inventario</span>
+    <span class="st"><svg class="ic" viewBox="0 0 24 24"><use href="#i-box"/></svg> Inventario</span>
     <span id="inv-fecha-label" style="font-size:11.5px;color:var(--text3);font-family:var(--ui);font-variant-numeric:tabular-nums;"></span>
   </div>
 
@@ -2274,15 +2294,15 @@ nav{padding-top:env(safe-area-inset-top);}
     <!-- Orden del trabajo de la semana: contar → comprar → cuadrar → controlar.
          "Comprar" era "Dashboard": ahí vive la orden de compra con vida útil.
          "Cuadre" es nuevo (v15.98): había + compré − vendí − tiré contra lo contado. -->
-    <button class="kpi-tab on" onclick="setInvMode('captura')" data-mode="captura"><svg class="ic"><use href="#i-receipt"/></svg> Contar hoy</button>
-    <button class="kpi-tab" onclick="setInvMode('dashboard')" data-mode="dashboard" id="inv-tab-dashboard"><svg class="ic"><use href="#i-basket"/></svg> Comprar</button>
-    <button class="kpi-tab" onclick="setInvMode('cuadre')" data-mode="cuadre" id="inv-tab-cuadre"><svg class="ic"><use href="#i-table"/></svg> Cuadre</button>
-    <button class="kpi-tab" onclick="setInvMode('control')" data-mode="control" id="inv-tab-control"><svg class="ic"><use href="#i-target"/></svg> Control</button>
-    <button class="kpi-tab" onclick="setInvMode('historial')" data-mode="historial" id="inv-tab-hist"><svg class="ic"><use href="#i-trend"/></svg> Histórico</button>
-    <button class="kpi-tab" onclick="setInvMode('admin')" data-mode="admin" id="inv-tab-admin"><svg class="ic"><use href="#i-gear"/></svg> Productos</button>
+    <button class="kpi-tab on" onclick="setInvMode('captura')" data-mode="captura"><svg class="ic" viewBox="0 0 24 24"><use href="#i-receipt"/></svg> Contar hoy</button>
+    <button class="kpi-tab" onclick="setInvMode('dashboard')" data-mode="dashboard" id="inv-tab-dashboard"><svg class="ic" viewBox="0 0 24 24"><use href="#i-basket"/></svg> Comprar</button>
+    <button class="kpi-tab" onclick="setInvMode('cuadre')" data-mode="cuadre" id="inv-tab-cuadre"><svg class="ic" viewBox="0 0 24 24"><use href="#i-table"/></svg> Cuadre</button>
+    <button class="kpi-tab" onclick="setInvMode('control')" data-mode="control" id="inv-tab-control"><svg class="ic" viewBox="0 0 24 24"><use href="#i-target"/></svg> Control</button>
+    <button class="kpi-tab" onclick="setInvMode('historial')" data-mode="historial" id="inv-tab-hist"><svg class="ic" viewBox="0 0 24 24"><use href="#i-trend"/></svg> Histórico</button>
+    <button class="kpi-tab" onclick="setInvMode('admin')" data-mode="admin" id="inv-tab-admin"><svg class="ic" viewBox="0 0 24 24"><use href="#i-gear"/></svg> Productos</button>
     <div style="flex:1;"></div>
-    <button class="btn bs bsm" id="btn-hoja-compras" onclick="hojaComprasPDF()" style="font-weight:700;display:none;"><svg class="ic"><use href="#i-printer"/></svg> Hoja de compras</button>
-    <button class="btn bs bsm" id="btn-reporte-inv" onclick="cuadrePDF()" style="font-weight:700;display:none;"><svg class="ic"><use href="#i-download"/></svg> Reporte de inventario</button>
+    <button class="btn bs bsm" id="btn-hoja-compras" onclick="hojaComprasPDF()" style="font-weight:700;display:none;"><svg class="ic" viewBox="0 0 24 24"><use href="#i-printer"/></svg> Hoja de compras</button>
+    <button class="btn bs bsm" id="btn-reporte-inv" onclick="cuadrePDF()" style="font-weight:700;display:none;"><svg class="ic" viewBox="0 0 24 24"><use href="#i-download"/></svg> Reporte de inventario</button>
     <button class="btn bor bsm" onclick="abrirMermaModal()" style="font-weight:700;">Registrar merma</button>
   </div>
 
@@ -2295,7 +2315,7 @@ nav{padding-top:env(safe-area-inset-top);}
   <div class="modal" style="max-width:680px;">
     <div class="modal-head">
       <span class="modal-title">Carga Masiva de Inventario</span>
-      <button class="btn bs bxs" onclick="$('img-inv-modal').style.display='none'"><svg class="ic"><use href="#i-x"/></svg></button>
+      <button class="btn bs bxs" onclick="$('img-inv-modal').style.display='none'"><svg class="ic" viewBox="0 0 24 24"><use href="#i-x"/></svg></button>
     </div>
     <p style="font-size:12.5px;color:var(--text2);margin-bottom:12px;">Sube una foto de factura, lista de compras, o inventario fisico. La IA detectara los productos automaticamente.</p>
     <div class="fg">
@@ -2333,7 +2353,7 @@ nav{padding-top:env(safe-area-inset-top);}
   <div class="sh"><span class="st">Recetas</span>
     <div style="display:flex;gap:8px;align-items:center;">
       <span style="font-size:12.5px;color:var(--text3);">Vincula ingredientes del inventario</span>
-      <button class="btn bg bsm" onclick="seedRecetasPredefinidas()"><svg class="ic"><use href="#i-book"/></svg> Cargar Recetas Predefinidas</button>
+      <button class="btn bg bsm" onclick="seedRecetasPredefinidas()"><svg class="ic" viewBox="0 0 24 24"><use href="#i-book"/></svg> Cargar Recetas Predefinidas</button>
     </div>
   </div>
   <div id="rec-huerfanos"></div>
@@ -2375,7 +2395,7 @@ nav{padding-top:env(safe-area-inset-top);}
         <option value="semana" selected>Esta semana</option>
         <option value="mes">Este mes</option>
       </select>
-      <button class="btn bor bsm" onclick="plPDF()"><svg class="ic"><use href="#i-download"/></svg> P&L (PDF)</button>
+      <button class="btn bor bsm" onclick="plPDF()"><svg class="ic" viewBox="0 0 24 24"><use href="#i-download"/></svg> P&L (PDF)</button>
     </div>
   </div>
   <div class="g4" style="margin-bottom:10px;">
@@ -2387,13 +2407,13 @@ nav{padding-top:env(safe-area-inset-top);}
   <!-- Pestañas: la página había crecido a 10 tarjetas apiladas y encontrar
        un número era puro scroll. Las 4 cifras de arriba se quedan fijas. -->
   <div class="rp-tabs" id="rp-tabs">
-    <button class="rp-tab-btn" data-rt="semana" onclick="setRpTab('semana')"><svg class="ic"><use href="#i-calendar"/></svg> Semana</button>
-    <button class="rp-tab-btn activa" data-rt="resumen" onclick="setRpTab('resumen')"><svg class="ic"><use href="#i-chart"/></svg> Resumen</button>
-    <button class="rp-tab-btn" data-rt="crecer" onclick="setRpTab('crecer')"><svg class="ic"><use href="#i-trend"/></svg> Crecimiento</button>
-    <button class="rp-tab-btn" data-rt="prods" onclick="setRpTab('prods')"><svg class="ic"><use href="#i-basket"/></svg> Productos</button>
-    <button class="rp-tab-btn" data-rt="menu" onclick="setRpTab('menu')"><svg class="ic"><use href="#i-target"/></svg> Menú</button>
-    <button class="rp-tab-btn" data-rt="salud" onclick="setRpTab('salud')"><svg class="ic"><use href="#i-heart"/></svg> Salud</button>
-    <button class="rp-tab-btn" data-rt="descargas" onclick="setRpTab('descargas')"><svg class="ic"><use href="#i-download"/></svg> Descargas</button>
+    <button class="rp-tab-btn" data-rt="semana" onclick="setRpTab('semana')"><svg class="ic" viewBox="0 0 24 24"><use href="#i-calendar"/></svg> Semana</button>
+    <button class="rp-tab-btn activa" data-rt="resumen" onclick="setRpTab('resumen')"><svg class="ic" viewBox="0 0 24 24"><use href="#i-chart"/></svg> Resumen</button>
+    <button class="rp-tab-btn" data-rt="crecer" onclick="setRpTab('crecer')"><svg class="ic" viewBox="0 0 24 24"><use href="#i-trend"/></svg> Crecimiento</button>
+    <button class="rp-tab-btn" data-rt="prods" onclick="setRpTab('prods')"><svg class="ic" viewBox="0 0 24 24"><use href="#i-basket"/></svg> Productos</button>
+    <button class="rp-tab-btn" data-rt="menu" onclick="setRpTab('menu')"><svg class="ic" viewBox="0 0 24 24"><use href="#i-target"/></svg> Menú</button>
+    <button class="rp-tab-btn" data-rt="salud" onclick="setRpTab('salud')"><svg class="ic" viewBox="0 0 24 24"><use href="#i-heart"/></svg> Salud</button>
+    <button class="rp-tab-btn" data-rt="descargas" onclick="setRpTab('descargas')"><svg class="ic" viewBox="0 0 24 24"><use href="#i-download"/></svg> Descargas</button>
   </div>
   <!-- Cierre de la semana pasada: un solo reporte por secciones (v16.00) -->
   <div class="rp-panel" data-rt="semana" style="display:none;"><div id="rp-semana"></div></div>
@@ -2435,8 +2455,8 @@ nav{padding-top:env(safe-area-inset-top);}
     <div class="sh">
       <span class="ct" style="margin-bottom:0;">Ventas por Producto</span>
       <div style="display:flex;gap:6px;">
-        <button class="btn bs bsm" onclick="excelVentasPorProducto()"><svg class="ic"><use href="#i-chart"/></svg> Excel</button>
-        <button class="btn bd bsm" onclick="pdfVentasPorProducto()"><svg class="ic"><use href="#i-download"/></svg> PDF</button>
+        <button class="btn bs bsm" onclick="excelVentasPorProducto()"><svg class="ic" viewBox="0 0 24 24"><use href="#i-chart"/></svg> Excel</button>
+        <button class="btn bd bsm" onclick="pdfVentasPorProducto()"><svg class="ic" viewBox="0 0 24 24"><use href="#i-download"/></svg> PDF</button>
       </div>
     </div>
     <div class="tw" id="rp-prod-tabla"></div>
@@ -2455,7 +2475,7 @@ nav{padding-top:env(safe-area-inset-top);}
   <div class="card" style="margin-bottom:10px;">
     <div class="sh">
       <span class="ct" style="margin-bottom:0;">Reporte PDF Completo</span>
-      <button class="btn bg bsm" onclick="pdfDashboard()"><svg class="ic"><use href="#i-download"/></svg> Dashboard PDF</button>
+      <button class="btn bg bsm" onclick="pdfDashboard()"><svg class="ic" viewBox="0 0 24 24"><use href="#i-download"/></svg> Dashboard PDF</button>
     </div>
     <div style="font-size:11.5px;color:var(--text2);">KPIs · Ventas por producto · Estado de resultados · Gastos · Vendedores</div>
   </div>
@@ -2492,12 +2512,12 @@ nav{padding-top:env(safe-area-inset-top);}
       <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--rsm);padding:11px;">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
           <div>
-            <strong style="font-size:13.5px;"><svg class="ic"><use href="#i-chart"/></svg> Reporte completo</strong>
+            <strong style="font-size:13.5px;"><svg class="ic" viewBox="0 0 24 24"><use href="#i-chart"/></svg> Reporte completo</strong>
             <div style="font-size:11.5px;color:var(--text3);">Ventas + gastos + corte + top productos + mermas</div>
           </div>
           <div style="display:flex;gap:5px;">
-            <button class="btn bd bsm" onclick="rpDescargar('completo','pdf')"><svg class="ic"><use href="#i-download"/></svg> PDF</button>
-            <button class="btn bs bsm" onclick="rpDescargar('completo','csv')"><svg class="ic"><use href="#i-chart"/></svg> CSV</button>
+            <button class="btn bd bsm" onclick="rpDescargar('completo','pdf')"><svg class="ic" viewBox="0 0 24 24"><use href="#i-download"/></svg> PDF</button>
+            <button class="btn bs bsm" onclick="rpDescargar('completo','csv')"><svg class="ic" viewBox="0 0 24 24"><use href="#i-chart"/></svg> CSV</button>
             <button class="btn bsm" style="background:#25D366;color:#fff;font-weight:600;" onclick="rpDescargar('completo','wa')">WA</button>
           </div>
         </div>
@@ -2507,11 +2527,11 @@ nav{padding-top:env(safe-area-inset-top);}
       <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--rsm);padding:11px;">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
           <div>
-            <strong style="font-size:13.5px;"><svg class="ic"><use href="#i-box"/></svg> Reporte de inventario</strong>
+            <strong style="font-size:13.5px;"><svg class="ic" viewBox="0 0 24 24"><use href="#i-box"/></svg> Reporte de inventario</strong>
             <div style="font-size:11.5px;color:var(--text3);">Cuadre de la semana pasada en pesos, artículo por artículo, plan de compra y lo que falta registrar</div>
           </div>
           <div style="display:flex;gap:5px;">
-            <button class="btn bd bsm" onclick="cuadrePDF()"><svg class="ic"><use href="#i-download"/></svg> PDF</button>
+            <button class="btn bd bsm" onclick="cuadrePDF()"><svg class="ic" viewBox="0 0 24 24"><use href="#i-download"/></svg> PDF</button>
             <button class="btn bs bsm" onclick="go('inventario');setInvMode('cuadre')">Ver en pantalla</button>
           </div>
         </div>
@@ -2520,12 +2540,12 @@ nav{padding-top:env(safe-area-inset-top);}
       <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--rsm);padding:11px;">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
           <div>
-            <strong style="font-size:13.5px;"><svg class="ic"><use href="#i-cart"/></svg> Ventas detalladas</strong>
+            <strong style="font-size:13.5px;"><svg class="ic" viewBox="0 0 24 24"><use href="#i-cart"/></svg> Ventas detalladas</strong>
             <div style="font-size:11.5px;color:var(--text3);">Cada ticket con productos, método, vendedora, hora</div>
           </div>
           <div style="display:flex;gap:5px;">
-            <button class="btn bd bsm" onclick="rpDescargar('ventas','pdf')"><svg class="ic"><use href="#i-download"/></svg> PDF</button>
-            <button class="btn bs bsm" onclick="rpDescargar('ventas','csv')"><svg class="ic"><use href="#i-chart"/></svg> CSV</button>
+            <button class="btn bd bsm" onclick="rpDescargar('ventas','pdf')"><svg class="ic" viewBox="0 0 24 24"><use href="#i-download"/></svg> PDF</button>
+            <button class="btn bs bsm" onclick="rpDescargar('ventas','csv')"><svg class="ic" viewBox="0 0 24 24"><use href="#i-chart"/></svg> CSV</button>
           </div>
         </div>
       </div>
@@ -2534,12 +2554,12 @@ nav{padding-top:env(safe-area-inset-top);}
       <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--rsm);padding:11px;">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
           <div>
-            <strong style="font-size:13.5px;"><svg class="ic"><use href="#i-receipt"/></svg> Cortes de caja</strong>
+            <strong style="font-size:13.5px;"><svg class="ic" viewBox="0 0 24 24"><use href="#i-receipt"/></svg> Cortes de caja</strong>
             <div style="font-size:11.5px;color:var(--text3);">Esperado vs contado, sobrantes, faltantes, terminal</div>
           </div>
           <div style="display:flex;gap:5px;">
-            <button class="btn bd bsm" onclick="rpDescargar('cortes','pdf')"><svg class="ic"><use href="#i-download"/></svg> PDF</button>
-            <button class="btn bs bsm" onclick="rpDescargar('cortes','csv')"><svg class="ic"><use href="#i-chart"/></svg> CSV</button>
+            <button class="btn bd bsm" onclick="rpDescargar('cortes','pdf')"><svg class="ic" viewBox="0 0 24 24"><use href="#i-download"/></svg> PDF</button>
+            <button class="btn bs bsm" onclick="rpDescargar('cortes','csv')"><svg class="ic" viewBox="0 0 24 24"><use href="#i-chart"/></svg> CSV</button>
           </div>
         </div>
       </div>
@@ -2548,12 +2568,12 @@ nav{padding-top:env(safe-area-inset-top);}
       <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--rsm);padding:11px;">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
           <div>
-            <strong style="font-size:13.5px;"><svg class="ic"><use href="#i-trenddown"/></svg> Gastos del período</strong>
+            <strong style="font-size:13.5px;"><svg class="ic" viewBox="0 0 24 24"><use href="#i-trenddown"/></svg> Gastos del período</strong>
             <div style="font-size:11.5px;color:var(--text3);">Por categoría, proveedor, tipo estratégico (Mkt/Op/Gen)</div>
           </div>
           <div style="display:flex;gap:5px;">
-            <button class="btn bd bsm" onclick="rpDescargar('gastos','pdf')"><svg class="ic"><use href="#i-download"/></svg> PDF</button>
-            <button class="btn bs bsm" onclick="rpDescargar('gastos','csv')"><svg class="ic"><use href="#i-chart"/></svg> CSV</button>
+            <button class="btn bd bsm" onclick="rpDescargar('gastos','pdf')"><svg class="ic" viewBox="0 0 24 24"><use href="#i-download"/></svg> PDF</button>
+            <button class="btn bs bsm" onclick="rpDescargar('gastos','csv')"><svg class="ic" viewBox="0 0 24 24"><use href="#i-chart"/></svg> CSV</button>
           </div>
         </div>
       </div>
@@ -2562,12 +2582,12 @@ nav{padding-top:env(safe-area-inset-top);}
       <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--rsm);padding:11px;">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
           <div>
-            <strong style="font-size:13.5px;"><svg class="ic"><use href="#i-box"/></svg> Inventario al cierre</strong>
+            <strong style="font-size:13.5px;"><svg class="ic" viewBox="0 0 24 24"><use href="#i-box"/></svg> Inventario al cierre</strong>
             <div style="font-size:11.5px;color:var(--text3);">Stock actual, mínimos, valor total, alertas</div>
           </div>
           <div style="display:flex;gap:5px;">
-            <button class="btn bd bsm" onclick="rpDescargar('inventario','pdf')"><svg class="ic"><use href="#i-download"/></svg> PDF</button>
-            <button class="btn bs bsm" onclick="rpDescargar('inventario','csv')"><svg class="ic"><use href="#i-chart"/></svg> CSV</button>
+            <button class="btn bd bsm" onclick="rpDescargar('inventario','pdf')"><svg class="ic" viewBox="0 0 24 24"><use href="#i-download"/></svg> PDF</button>
+            <button class="btn bs bsm" onclick="rpDescargar('inventario','csv')"><svg class="ic" viewBox="0 0 24 24"><use href="#i-chart"/></svg> CSV</button>
           </div>
         </div>
       </div>
@@ -2580,8 +2600,8 @@ nav{padding-top:env(safe-area-inset-top);}
             <div style="font-size:11.5px;color:var(--text3);">Ranking de productos con cantidades y montos</div>
           </div>
           <div style="display:flex;gap:5px;">
-            <button class="btn bd bsm" onclick="rpDescargar('productos','pdf')"><svg class="ic"><use href="#i-download"/></svg> PDF</button>
-            <button class="btn bs bsm" onclick="rpDescargar('productos','csv')"><svg class="ic"><use href="#i-chart"/></svg> CSV</button>
+            <button class="btn bd bsm" onclick="rpDescargar('productos','pdf')"><svg class="ic" viewBox="0 0 24 24"><use href="#i-download"/></svg> PDF</button>
+            <button class="btn bs bsm" onclick="rpDescargar('productos','csv')"><svg class="ic" viewBox="0 0 24 24"><use href="#i-chart"/></svg> CSV</button>
           </div>
         </div>
       </div>
@@ -2590,12 +2610,12 @@ nav{padding-top:env(safe-area-inset-top);}
       <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--rsm);padding:11px;">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
           <div>
-            <strong style="font-size:13.5px;"><svg class="ic"><use href="#i-people"/></svg> Performance vendedoras</strong>
+            <strong style="font-size:13.5px;"><svg class="ic" viewBox="0 0 24 24"><use href="#i-people"/></svg> Performance vendedoras</strong>
             <div style="font-size:11.5px;color:var(--text3);">Total vendido por cada una + horas trabajadas</div>
           </div>
           <div style="display:flex;gap:5px;">
-            <button class="btn bd bsm" onclick="rpDescargar('vendedoras','pdf')"><svg class="ic"><use href="#i-download"/></svg> PDF</button>
-            <button class="btn bs bsm" onclick="rpDescargar('vendedoras','csv')"><svg class="ic"><use href="#i-chart"/></svg> CSV</button>
+            <button class="btn bd bsm" onclick="rpDescargar('vendedoras','pdf')"><svg class="ic" viewBox="0 0 24 24"><use href="#i-download"/></svg> PDF</button>
+            <button class="btn bs bsm" onclick="rpDescargar('vendedoras','csv')"><svg class="ic" viewBox="0 0 24 24"><use href="#i-chart"/></svg> CSV</button>
           </div>
         </div>
       </div>
@@ -2606,16 +2626,16 @@ nav{padding-top:env(safe-area-inset-top);}
   <div class="card">
     <div class="ct">Descargar CSV</div>
     <div style="display:flex;gap:7px;flex-wrap:wrap;">
-      <button class="btn bs bsm" onclick="csvX('ventas')"><svg class="ic"><use href="#i-download"/></svg> Ventas</button>
-      <button class="btn bs bsm" onclick="csvX('caja')"><svg class="ic"><use href="#i-download"/></svg> Caja</button>
-      <button class="btn bs bsm" onclick="csvX('gastos')"><svg class="ic"><use href="#i-download"/></svg> Gastos</button>
-      <button class="btn bs bsm" onclick="csvX('pedidos')"><svg class="ic"><use href="#i-download"/></svg> Pedidos</button>
-      <button class="btn bs bsm" onclick="csvX('subs')"><svg class="ic"><use href="#i-download"/></svg> Suscriptores</button>
-      <button class="btn bs bsm" onclick="csvX('retiros')"><svg class="ic"><use href="#i-download"/></svg> Retiros</button>
-      <button class="btn bs bsm" onclick="csvX('nomina')"><svg class="ic"><use href="#i-download"/></svg> Nómina</button>
-      <button class="btn bs bsm" onclick="csvX('inventario')"><svg class="ic"><use href="#i-download"/></svg> Inventario</button>
-      <button class="btn bs bsm" onclick="csvX('vendedores')"><svg class="ic"><use href="#i-download"/></svg> Vendedores</button>
-      <button class="btn bg bsm" onclick="csvTodo()"><svg class="ic"><use href="#i-box"/></svg> Descargar Todo</button>
+      <button class="btn bs bsm" onclick="csvX('ventas')"><svg class="ic" viewBox="0 0 24 24"><use href="#i-download"/></svg> Ventas</button>
+      <button class="btn bs bsm" onclick="csvX('caja')"><svg class="ic" viewBox="0 0 24 24"><use href="#i-download"/></svg> Caja</button>
+      <button class="btn bs bsm" onclick="csvX('gastos')"><svg class="ic" viewBox="0 0 24 24"><use href="#i-download"/></svg> Gastos</button>
+      <button class="btn bs bsm" onclick="csvX('pedidos')"><svg class="ic" viewBox="0 0 24 24"><use href="#i-download"/></svg> Pedidos</button>
+      <button class="btn bs bsm" onclick="csvX('subs')"><svg class="ic" viewBox="0 0 24 24"><use href="#i-download"/></svg> Suscriptores</button>
+      <button class="btn bs bsm" onclick="csvX('retiros')"><svg class="ic" viewBox="0 0 24 24"><use href="#i-download"/></svg> Retiros</button>
+      <button class="btn bs bsm" onclick="csvX('nomina')"><svg class="ic" viewBox="0 0 24 24"><use href="#i-download"/></svg> Nómina</button>
+      <button class="btn bs bsm" onclick="csvX('inventario')"><svg class="ic" viewBox="0 0 24 24"><use href="#i-download"/></svg> Inventario</button>
+      <button class="btn bs bsm" onclick="csvX('vendedores')"><svg class="ic" viewBox="0 0 24 24"><use href="#i-download"/></svg> Vendedores</button>
+      <button class="btn bg bsm" onclick="csvTodo()"><svg class="ic" viewBox="0 0 24 24"><use href="#i-box"/></svg> Descargar Todo</button>
     </div>
   </div>
   </div>
@@ -2760,7 +2780,7 @@ nav{padding-top:env(safe-area-inset-top);}
     </div>
     <div id="cfg-auth-estado" style="font-size:12.5px;margin-bottom:10px;"></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;">
-      <button class="btn bs" onclick="revisarCuentasAuth()"><svg class="ic"><use href="#i-list"/></svg> Revisar estado</button>
+      <button class="btn bs" onclick="revisarCuentasAuth()"><svg class="ic" viewBox="0 0 24 24"><use href="#i-list"/></svg> Revisar estado</button>
       <button class="btn bp" onclick="crearCuentasAuth()">Crear las cuentas</button>
       <button class="btn bs" onclick="cambiarMiPass()">Cambiar MI contraseña</button>
     </div>
@@ -2806,7 +2826,7 @@ nav{padding-top:env(safe-area-inset-top);}
     <div class="fg" style="display:flex;align-items:center;gap:10px;margin:10px 0;">
       <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13.5px;text-transform:none;letter-spacing:0;color:var(--text);">
         <input type="checkbox" id="cfg-autoprint" style="width:auto;transform:scale(1.3);">
-        <span><svg class="ic"><use href="#i-printer"/></svg> Imprimir también el ticket del cliente al cobrar (Bluetooth · gasta papel; apagado = solo comanda)</span>
+        <span><svg class="ic" viewBox="0 0 24 24"><use href="#i-printer"/></svg> Imprimir también el ticket del cliente al cobrar (Bluetooth · gasta papel; apagado = solo comanda)</span>
       </label>
     </div>
     <!-- Comandera Bluetooth (Bisofice 58A — ESC/POS directo, sin diálogo) -->
@@ -2814,8 +2834,8 @@ nav{padding-top:env(safe-area-inset-top);}
       <div style="font-size:11.5px;color:var(--text3);font-weight:590;letter-spacing:-.008em;margin-bottom:8px;">Comandera de cocina (Bluetooth)</div>
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
         <button class="btn bbl bsm" onclick="btConectarUnClic()">Conectar impresora</button>
-        <button class="btn bs bsm" onclick="testComanda()"><svg class="ic"><use href="#i-printer"/></svg> Prueba</button>
-        <button class="btn bor bsm" onclick="diagImpresion()"><svg class="ic"><use href="#i-heart"/></svg> Diagnóstico</button>
+        <button class="btn bs bsm" onclick="testComanda()"><svg class="ic" viewBox="0 0 24 24"><use href="#i-printer"/></svg> Prueba</button>
+        <button class="btn bor bsm" onclick="diagImpresion()"><svg class="ic" viewBox="0 0 24 24"><use href="#i-heart"/></svg> Diagnóstico</button>
         <span id="bt-estado" style="font-size:11.5px;color:var(--text3);">Sin conectar</span>
       </div>
       <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13.5px;margin-top:10px;text-transform:none;letter-spacing:0;color:var(--text);">
@@ -2898,7 +2918,7 @@ nav{padding-top:env(safe-area-inset-top);}
   <div class="modal" style="max-width:420px;">
     <div class="modal-head">
       <span class="modal-title">Registrar Merma</span>
-      <button class="btn bs bxs" onclick="$('merma-modal').style.display='none'"><svg class="ic"><use href="#i-x"/></svg></button>
+      <button class="btn bs bxs" onclick="$('merma-modal').style.display='none'"><svg class="ic" viewBox="0 0 24 24"><use href="#i-x"/></svg></button>
     </div>
     <p style="font-size:11.5px;color:var(--text2);margin-bottom:12px;">Producto tirado, dañado, caducado o usado internamente. <strong>Descuenta del inventario</strong> y queda registrado.</p>
     <div class="fg">
@@ -2935,8 +2955,8 @@ nav{padding-top:env(safe-area-inset-top);}
 <div class="modal-bg" id="cobro-modal" style="display:none;" onclick="closeModal('cobro-modal',event)">
   <div class="modal" style="max-width:380px;">
     <div class="modal-head">
-      <span class="modal-title"><svg class="ic"><use href="#i-cash"/></svg> Cobro en Efectivo</span>
-      <button class="btn bs bxs" onclick="$('cobro-modal').style.display='none'"><svg class="ic"><use href="#i-x"/></svg></button>
+      <span class="modal-title"><svg class="ic" viewBox="0 0 24 24"><use href="#i-cash"/></svg> Cobro en Efectivo</span>
+      <button class="btn bs bxs" onclick="$('cobro-modal').style.display='none'"><svg class="ic" viewBox="0 0 24 24"><use href="#i-x"/></svg></button>
     </div>
     <div style="text-align:center;margin-bottom:16px;">
       <div style="font-size:11.5px;color:var(--text3);margin-bottom:4px;">TOTAL A COBRAR</div>
@@ -2967,7 +2987,7 @@ nav{padding-top:env(safe-area-inset-top);}
   <div class="modal" style="max-width:520px;">
     <div class="modal-head">
       <span class="modal-title" id="cst-titulo">Costear</span>
-      <button class="btn bs bxs" onclick="cerrarCosteo()"><svg class="ic"><use href="#i-x"/></svg></button>
+      <button class="btn bs bxs" onclick="cerrarCosteo()"><svg class="ic" viewBox="0 0 24 24"><use href="#i-x"/></svg></button>
     </div>
     <div id="cst-ings"></div>
     <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:flex-end;margin-top:10px;padding-top:10px;border-top:1px solid var(--border);">
@@ -2993,8 +3013,8 @@ nav{padding-top:env(safe-area-inset-top);}
 <div class="modal-bg" id="div-modal" style="display:none;" onclick="closeModal('div-modal',event)">
   <div class="modal" style="max-width:430px;">
     <div class="modal-head">
-      <span class="modal-title"><svg class="ic"><use href="#i-receipt"/></svg> Dividir la cuenta</span>
-      <button class="btn bs bxs" onclick="$('div-modal').style.display='none'"><svg class="ic"><use href="#i-x"/></svg></button>
+      <span class="modal-title"><svg class="ic" viewBox="0 0 24 24"><use href="#i-receipt"/></svg> Dividir la cuenta</span>
+      <button class="btn bs bxs" onclick="$('div-modal').style.display='none'"><svg class="ic" viewBox="0 0 24 24"><use href="#i-x"/></svg></button>
     </div>
     <div style="text-align:center;margin-bottom:12px;">
       <div style="font-size:11.5px;color:var(--text3);">TOTAL DE LA CUENTA</div>
@@ -3019,15 +3039,15 @@ nav{padding-top:env(safe-area-inset-top);}
 <div class="modal-bg" id="nombre-modal" style="display:none;" onclick="closeModal('nombre-modal',event)">
   <div class="modal" style="max-width:380px;">
     <div class="modal-head">
-      <span class="modal-title"><svg class="ic"><use href="#i-card"/></svg> ¿A nombre de quién?</span>
-      <button class="btn bs bxs" onclick="$('nombre-modal').style.display='none'"><svg class="ic"><use href="#i-x"/></svg></button>
+      <span class="modal-title"><svg class="ic" viewBox="0 0 24 24"><use href="#i-card"/></svg> ¿A nombre de quién?</span>
+      <button class="btn bs bxs" onclick="$('nombre-modal').style.display='none'"><svg class="ic" viewBox="0 0 24 24"><use href="#i-x"/></svg></button>
     </div>
     <div class="fg"><label>Nombre del cliente (sale GRANDE en la comanda)</label>
       <input id="nombre-cliente" placeholder="¿Para quién es?" autocomplete="off"
         style="font-size:26px;text-align:center;font-weight:800;padding:14px;"
         onkeydown="if(event.key==='Enter')confirmarNombreTarjeta()">
     </div>
-    <button class="btn bbl bfull" onclick="confirmarNombreTarjeta()" style="font-size:16px;padding:14px;"><svg class="ic"><use href="#i-card"/></svg> Cobrar con tarjeta</button>
+    <button class="btn bbl bfull" onclick="confirmarNombreTarjeta()" style="font-size:16px;padding:14px;"><svg class="ic" viewBox="0 0 24 24"><use href="#i-card"/></svg> Cobrar con tarjeta</button>
     <button class="btn bs bfull bsm" onclick="confirmarNombreTarjeta(true)" style="margin-top:8px;">Sin nombre</button>
   </div>
 </div>
@@ -3039,8 +3059,8 @@ nav{padding-top:env(safe-area-inset-top);}
 <div class="modal-bg" id="point-modal" style="display:none;">
   <div class="modal" style="max-width:400px;">
     <div class="modal-head">
-      <span class="modal-title"><svg class="ic"><use href="#i-card"/></svg> Cobro con Point</span>
-      <button class="btn bs bxs" id="pt-x" onclick="cerrarPoint()"><svg class="ic"><use href="#i-x"/></svg></button>
+      <span class="modal-title"><svg class="ic" viewBox="0 0 24 24"><use href="#i-card"/></svg> Cobro con Point</span>
+      <button class="btn bs bxs" id="pt-x" onclick="cerrarPoint()"><svg class="ic" viewBox="0 0 24 24"><use href="#i-x"/></svg></button>
     </div>
     <div style="text-align:center;margin-bottom:12px;">
       <div style="font-size:12.5px;color:var(--text3);">Cuenta</div>
@@ -3068,14 +3088,14 @@ nav{padding-top:env(safe-area-inset-top);}
 
 <!-- MODAL VENTA DETALLE -->
 <div class="modal-bg" id="venta-modal" style="display:none;" onclick="closeModal('venta-modal',event)">
-  <div class="modal"><div class="modal-head"><span class="modal-title">Detalle de Venta</span><button class="btn bs bxs" onclick="$('venta-modal').style.display='none'"><svg class="ic"><use href="#i-x"/></svg></button></div><div id="vm-content"></div></div>
+  <div class="modal"><div class="modal-head"><span class="modal-title">Detalle de Venta</span><button class="btn bs bxs" onclick="$('venta-modal').style.display='none'"><svg class="ic" viewBox="0 0 24 24"><use href="#i-x"/></svg></button></div><div id="vm-content"></div></div>
 </div>
 
 <!-- MODAL SELECCIÓN VENDEDOR -->
 <!-- Escáner de tarjeta de lealtad (cámara + código manual + alta rápida) -->
 <div class="modal-bg" id="scan-modal" style="display:none;">
   <div class="modal" style="max-width:420px;">
-    <div class="modal-head"><span class="modal-title"><svg class="ic"><use href="#i-receipt"/></svg> Tarjeta de lealtad</span><button class="btn bs bxs" onclick="cerrarScan()"><svg class="ic"><use href="#i-x"/></svg></button></div>
+    <div class="modal-head"><span class="modal-title"><svg class="ic" viewBox="0 0 24 24"><use href="#i-receipt"/></svg> Tarjeta de lealtad</span><button class="btn bs bxs" onclick="cerrarScan()"><svg class="ic" viewBox="0 0 24 24"><use href="#i-x"/></svg></button></div>
     <video id="scan-video" playsinline style="display:none;width:100%;border-radius:10px;background:#000;max-height:260px;object-fit:cover;margin-bottom:10px;"></video>
     <div id="scan-hint" style="font-size:11.5px;color:var(--text3);margin-bottom:10px;text-align:center;">Apunta la cámara al QR de la tarjeta del cliente</div>
     <div style="display:flex;gap:6px;margin-bottom:10px;">
@@ -3088,7 +3108,7 @@ nav{padding-top:env(safe-area-inset-top);}
         <input id="lt-nombre" placeholder="Nombre">
         <input id="lt-tel" placeholder="WhatsApp (10 díg.)" inputmode="numeric">
       </div>
-      <button class="btn bp bfull" onclick="altaLealtad()"><svg class="ic"><use href="#i-receipt"/></svg> Crear tarjeta y asignar</button>
+      <button class="btn bp bfull" onclick="altaLealtad()"><svg class="ic" viewBox="0 0 24 24"><use href="#i-receipt"/></svg> Crear tarjeta y asignar</button>
     </div>
   </div>
 </div>
@@ -3103,7 +3123,7 @@ nav{padding-top:env(safe-area-inset-top);}
 <!-- Selección de toppings/preparación al agregar producto (va a la comanda) -->
 <div class="modal-bg" id="prep-modal" style="display:none;">
   <div class="modal" style="max-width:430px;">
-    <div class="modal-head"><span class="modal-title" id="prep-title">Elige los toppings</span><button class="btn bs bxs" onclick="cancelarPrep()"><svg class="ic"><use href="#i-x"/></svg></button></div>
+    <div class="modal-head"><span class="modal-title" id="prep-title">Elige los toppings</span><button class="btn bs bxs" onclick="cancelarPrep()"><svg class="ic" viewBox="0 0 24 24"><use href="#i-x"/></svg></button></div>
     <div id="prep-contador" style="font-size:12.5px;color:var(--text2);margin-bottom:10px;"></div>
     <div id="prep-chips" style="display:flex;flex-wrap:wrap;gap:7px;margin-bottom:14px;"></div>
     <div style="display:flex;gap:8px;">
@@ -3116,7 +3136,7 @@ nav{padding-top:env(safe-area-inset-top);}
 <!-- Confirmación de vendedor por venta (patrón Square/Toast: cada cobro queda atribuido) -->
 <div class="modal-bg" id="vconf-modal" style="display:none;">
   <div class="modal" style="max-width:340px;">
-    <div class="modal-head"><span class="modal-title"><svg class="ic"><use href="#i-user"/></svg> ¿Quién cobra esta venta?</span></div>
+    <div class="modal-head"><span class="modal-title"><svg class="ic" viewBox="0 0 24 24"><use href="#i-user"/></svg> ¿Quién cobra esta venta?</span></div>
     <p style="font-size:11.5px;color:var(--text2);margin:2px 0 12px;">Toca tu nombre para confirmar y continuar con el cobro.</p>
     <div id="vconf-btns" style="display:flex;flex-direction:column;gap:8px;"></div>
   </div>
@@ -3124,7 +3144,7 @@ nav{padding-top:env(safe-area-inset-top);}
 
 <div class="modal-bg" id="vend-modal" style="display:none;" onclick="closeModal('vend-modal',event)">
   <div class="modal">
-    <div class="modal-head"><span class="modal-title">¿Quién está atendiendo?</span><button class="btn bs bxs" onclick="$('vend-modal').style.display='none'"><svg class="ic"><use href="#i-x"/></svg></button></div>
+    <div class="modal-head"><span class="modal-title">¿Quién está atendiendo?</span><button class="btn bs bxs" onclick="$('vend-modal').style.display='none'"><svg class="ic" viewBox="0 0 24 24"><use href="#i-x"/></svg></button></div>
     <div id="vm-vendedores"></div>
     <div style="margin-top:12px;"><button class="btn bs bfull bsm" onclick="selVend(null)">Sin vendedor asignado</button></div>
   </div>
@@ -3135,7 +3155,7 @@ nav{padding-top:env(safe-area-inset-top);}
 
 <!-- SALE SUCCESS OVERLAY -->
 <div class="sale-ok-overlay" id="sale-ok">
-  <div class="sale-ok-check" style="color:#2e7d32;"><svg class="ic" style="stroke-width:2.6;"><use href="#i-ok"/></svg></div>
+  <div class="sale-ok-check" style="color:#2e7d32;"><svg class="ic" viewBox="0 0 24 24" style="stroke-width:2.6;"><use href="#i-ok"/></svg></div>
   <div class="sale-ok-total" id="sale-ok-total">$0.00</div>
   <div class="sale-ok-detail" id="sale-ok-detail"></div>
   <div class="sale-ok-ticket" id="sale-ok-ticket"></div>
@@ -6847,7 +6867,7 @@ function renderRecibirCard(){
   const P=recPendientes();
   if(!P.length){el.innerHTML='';return;}
   el.innerHTML=`<div class="card" style="margin-bottom:12px;border-left:3px solid var(--gold);">
-    <div class="sh"><span class="ct" style="margin-bottom:0;"><svg class="ic"><use href="#i-truck"/></svg> Mercancía por recibir</span>
+    <div class="sh"><span class="ct" style="margin-bottom:0;"><svg class="ic" viewBox="0 0 24 24"><use href="#i-truck"/></svg> Mercancía por recibir</span>
       <span style="font-size:11.5px;color:var(--text3);">${P.length} pedido${P.length===1?'':'s'}</span></div>
     <p style="font-size:12.5px;color:var(--text2);margin:4px 0 8px;">Revisa lo que llegó contra el ticket antes de guardarlo. Si falta algo, el sistema lo descuenta solo y le avisa a Iván.</p>
     ${P.map(r=>`<div class="sr" style="align-items:center;gap:8px;"><span style="flex:1;font-size:12.5px;"><b>${esc(r.prov)}</b>
@@ -9797,7 +9817,7 @@ window.invRecategorizar=()=>{
     <div class="modal" style="max-width:680px;max-height:85vh;overflow-y:auto;">
       <div class="modal-head">
         <span class="modal-title">Recategorizar productos</span>
-        <button class="btn bs bxs" onclick="document.getElementById('recat-modal').remove()"><svg class="ic"><use href="#i-x"/></svg></button>
+        <button class="btn bs bxs" onclick="document.getElementById('recat-modal').remove()"><svg class="ic" viewBox="0 0 24 24"><use href="#i-x"/></svg></button>
       </div>
       <p style="font-size:12.5px;color:var(--text2);margin-bottom:14px;">
         <strong>${cambios.length}</strong> productos están en la categoría incorrecta.
@@ -9907,8 +9927,8 @@ window.invDedupePorNombre=()=>{
   const html=`<div class="modal-bg" id="dedupe-name-modal" style="display:flex;" onclick="if(event.target===this)this.remove()">
     <div class="modal" style="max-width:700px;max-height:85vh;overflow-y:auto;">
       <div class="modal-head">
-        <span class="modal-title"><svg class="ic"><use href="#i-wrench"/></svg> Eliminar duplicados por nombre</span>
-        <button class="btn bs bxs" onclick="document.getElementById('dedupe-name-modal').remove()"><svg class="ic"><use href="#i-x"/></svg></button>
+        <span class="modal-title"><svg class="ic" viewBox="0 0 24 24"><use href="#i-wrench"/></svg> Eliminar duplicados por nombre</span>
+        <button class="btn bs bxs" onclick="document.getElementById('dedupe-name-modal').remove()"><svg class="ic" viewBox="0 0 24 24"><use href="#i-x"/></svg></button>
       </div>
       <p style="font-size:12.5px;color:var(--text2);margin-bottom:14px;">
         Detectados <strong>${conDuplicados.length}</strong> nombres con duplicados.
@@ -9933,7 +9953,7 @@ window.invDedupePorNombre=()=>{
       </div>
       <div style="display:flex;gap:8px;margin-top:14px;">
         <button class="btn bs bfull" onclick="document.getElementById('dedupe-name-modal').remove()">Cancelar</button>
-        <button class="btn bd bfull" onclick="invEjecutarDedupePorNombre()"><svg class="ic"><use href="#i-wrench"/></svg> Confirmar y eliminar ${totalEliminar} duplicados</button>
+        <button class="btn bd bfull" onclick="invEjecutarDedupePorNombre()"><svg class="ic" viewBox="0 0 24 24"><use href="#i-wrench"/></svg> Confirmar y eliminar ${totalEliminar} duplicados</button>
       </div>
     </div>
   </div>`;
@@ -10022,8 +10042,8 @@ window.invMostrarSoloOficiales=()=>{
   let html=`<div class="modal-bg" id="inv-clean-modal" style="display:flex;" onclick="if(event.target===this)this.remove()">
     <div class="modal" style="max-width:680px;max-height:85vh;overflow-y:auto;">
       <div class="modal-head">
-        <span class="modal-title"><svg class="ic"><use href="#i-wrench"/></svg> Limpiar Inventario</span>
-        <button class="btn bs bxs" onclick="document.getElementById('inv-clean-modal').remove()"><svg class="ic"><use href="#i-x"/></svg></button>
+        <span class="modal-title"><svg class="ic" viewBox="0 0 24 24"><use href="#i-wrench"/></svg> Limpiar Inventario</span>
+        <button class="btn bs bxs" onclick="document.getElementById('inv-clean-modal').remove()"><svg class="ic" viewBox="0 0 24 24"><use href="#i-x"/></svg></button>
       </div>
       <p style="font-size:12.5px;color:var(--text2);margin-bottom:12px;">
         Tienes <strong>${noOficiales.length}</strong> productos que NO están en la lista oficial del Excel.
@@ -10067,7 +10087,7 @@ window.invMostrarSoloOficiales=()=>{
 
   html+=`<div style="display:flex;gap:8px;">
       <button class="btn bs bfull" onclick="document.getElementById('inv-clean-modal').remove()">Cancelar</button>
-      <button class="btn bd bfull" onclick="invEjecutarLimpiezaTotal()"><svg class="ic"><use href="#i-wrench"/></svg> Confirmar y limpiar</button>
+      <button class="btn bd bfull" onclick="invEjecutarLimpiezaTotal()"><svg class="ic" viewBox="0 0 24 24"><use href="#i-wrench"/></svg> Confirmar y limpiar</button>
     </div>
     </div>
   </div>`;
@@ -10772,11 +10792,11 @@ function mostrarCheckinBanner(nombre, entrada, salida){
   banner.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:flex-start;">
       <div>
-        <div style="font-family:var(--ui);letter-spacing:-.021em;font-weight:600;font-size:16px;color:var(--accent);margin-bottom:6px;"><svg class="ic"><use href="#i-pin"/></svg> ${nombre}</div>
+        <div style="font-family:var(--ui);letter-spacing:-.021em;font-weight:600;font-size:16px;color:var(--accent);margin-bottom:6px;"><svg class="ic" viewBox="0 0 24 24"><use href="#i-pin"/></svg> ${nombre}</div>
         <div style="font-size:12.5px;color:var(--text2);">Entrada: <strong style="color:var(--text);">${entrada}</strong></div>
         ${salida?`<div style="font-size:12.5px;color:var(--text2);">Salida: <strong style="color:var(--red);">${salida}</strong></div>`:'<div style="font-size:11.5px;color:var(--text3);margin-top:3px;">Turno activo</div>'}
       </div>
-      <button onclick="document.getElementById('checkin-banner').remove()" style="background:none;border:none;color:var(--text3);cursor:pointer;font-size:16px;padding:0 0 0 10px;"><svg class="ic"><use href="#i-x"/></svg></button>
+      <button onclick="document.getElementById('checkin-banner').remove()" style="background:none;border:none;color:var(--text3);cursor:pointer;font-size:16px;padding:0 0 0 10px;"><svg class="ic" viewBox="0 0 24 24"><use href="#i-x"/></svg></button>
     </div>`;
   banner.style.display = 'block';
   setTimeout(()=>{ if(banner.parentNode) banner.remove(); }, 6000);
@@ -11006,8 +11026,9 @@ function updateNavForSession(){
 const MENU_SECCIONES=[
   ['Vender',[['pos','Ventas','cart'],['ordenes','Órdenes','bell'],['cierre','Cierre de caja','coins'],['clientes','Clientes','people']]],
   ['Caja',[['caja','Caja','cash'],['compras','Compras y gastos','basket'],['nomina','Nómina','people'],['reloj','Reloj','clock']]],
-  ['Inventario',[['inventario','Inventario','box'],['recetas','Recetas','book']]],
-  ['Dueño',[['dashboard','Inicio','home'],['reportes','Reportes','chart'],['kpis','KPIs','trend'],['vendedores','Vendedores','trophy'],
+  ['Inventario',[['inventario','Inventario','box'],['recetas','Recetas','book'],
+    ['inventario','Comprar','basket',"go('inventario');setInvMode('dashboard')",'admin'],['inventario','Cuadre','table',"go('inventario');setInvMode('cuadre')",'admin']]],
+  ['Dueño',[['dashboard','Inicio','home'],['reportes','Cierre de semana','calendar',"go('reportes');setRpTab('semana')",'dueno'],['reportes','Reportes','chart'],['kpis','KPIs','trend'],['vendedores','Vendedores','trophy'],
     ['suscriptores','Suscriptores','leaf'],['historial','Historial','list'],['config','Configuración','gear'],['ajustes','Ajustes','wrench'],['miperfil','Mi perfil','user']]],
 ];
 const MENU_FIJOS={admin:['dashboard','pos','caja','inventario'],emp:['pos','ordenes','inventario','cierre']};
@@ -11027,15 +11048,45 @@ function ajustarNavMovil(){
   mas.style.display=''; mas.style.order=50;
   document.querySelector('.mnav')?.classList.add('pocos');
 }
+// ══ TABLAS COMO TARJETAS EN EL TELÉFONO (v16.05) ══
+// 22 tablas obligaban a deslizar de lado en el celular. En lugar de
+// reescribir cada pantalla, a cada celda se le pone la etiqueta de su
+// columna (data-label) y el CSS de arriba arma la tarjeta en pantallas
+// de 640 px o menos. El primer dato del renglón es el título. La semana
+// del reloj checador se queda como cuadrícula (clase no-tarj o reloj).
+function tablasATarjetas(){
+  document.querySelectorAll('table.tbl').forEach(t=>{
+    if(t.classList.contains('reloj-week-table')||t.classList.contains('no-tarj')) return;
+    const ths=[...(t.tHead?.rows[0]?.cells||[])].map(th=>th.textContent.replace(/\s+/g,' ').trim());
+    if(ths.length<3) return;
+    t.classList.add('tarj');
+    const ti=ths.findIndex(x=>x&&x!=='#');
+    for(const tb of t.tBodies) for(const tr of tb.rows){
+      if(tr.dataset.l===String(tr.cells.length)) continue;
+      let k=0;
+      for(const td of tr.cells){
+        const span=td.colSpan||1;
+        if(span>1&&tr.cells.length<ths.length) td.classList.add('tfull');
+        else { td.dataset.label=ths[k]||''; td.classList.toggle('tt',k===ti); }
+        k+=span;
+      }
+      tr.dataset.l=String(tr.cells.length);
+    }
+  });
+}
+let _tarjT=null;
+try{ new MutationObserver(()=>{ clearTimeout(_tarjT); _tarjT=setTimeout(()=>{ try{ tablasATarjetas(); }catch(e){} },120); })
+  .observe(document.body,{childList:true,subtree:true}); }catch(e){}
 window.abrirMas=()=>{
   const b=$('mas-body'); if(!b) return;
   b.innerHTML=MENU_SECCIONES.map(([sec,items])=>{
-    const vis=items.filter(([p])=>puedeMenu(p)); if(!vis.length) return '';
+    const vis=items.filter(([p,,,,quien])=>puedeMenu(p)&&(quien!=='admin'||esAdminOGerente())&&(quien!=='dueno'||SESSION?.tipo==='admin')); if(!vis.length) return '';
     return `<div style="font-size:12.5px;font-weight:650;color:var(--text3);margin:12px 0 6px;">${sec}</div>
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(140px,100%),1fr));gap:8px;">
-      ${vis.map(([p,l,i])=>`<button class="btn bs" style="justify-content:flex-start;gap:8px;padding:12px;" onclick="$('mas-sheet').style.display='none';${p==='compras'?'goCompras()':`go('${p}')`}">
-        <svg class="ic"><use href="#i-${i}"/></svg> ${l}</button>`).join('')}</div>`;
+      ${vis.map(([p,l,i,accion])=>`<button class="btn bs" style="justify-content:flex-start;gap:8px;padding:12px;" onclick="$('mas-sheet').style.display='none';${accion||(p==='compras'?'goCompras()':`go('${p}')`)}">
+        <svg class="ic" viewBox="0 0 24 24"><use href="#i-${i}"/></svg> ${l}</button>`).join('')}</div>`;
   }).join('');
+  b.innerHTML=`<button class="btn bs bfull" style="justify-content:flex-start;gap:8px;padding:12px;color:var(--text3);" onclick="$('mas-sheet').style.display='none';abrirBuscador()"><svg class="ic" viewBox="0 0 24 24"><use href="#i-search"/></svg> Buscar en toda la app</button>`+b.innerHTML;
   $('mas-sheet').style.display='flex';
 };
 
@@ -12167,7 +12218,7 @@ function renderMercado(){
     <div class="card" id="mci-${ix}" style="padding:10px 12px;margin-bottom:8px;">
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:7px;">
         <b style="font-size:13.5px;">${x.nombre} ${x.nuevo?'<span class="badge xb">nuevo</span>':''}</b>
-        <button class="oi-del" onclick="mcDel(${ix})" style="font-size:16px;"><svg class="ic"><use href="#i-x"/></svg></button>
+        <button class="oi-del" onclick="mcDel(${ix})" style="font-size:16px;"><svg class="ic" viewBox="0 0 24 24"><use href="#i-x"/></svg></button>
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px;">
         <div class="fg" style="margin:0;"><label>Cantidad (${x.unit})</label><input class="mc-qty" type="number" inputmode="decimal" step="any" value="${x.qty}" oninput="mcUpd(${ix},'qty',this.value)" style="font-size:16px;font-weight:700;text-align:center;"></div>
@@ -12272,7 +12323,7 @@ window.cerrarScan=()=>{
 window.buscarLealtadUI=q=>{
   q=(q||'').trim().toLowerCase();
   const res=!q?[]:D.lealtad.filter(c=>c.codigo.toLowerCase().includes(q)||(c.nombre||'').toLowerCase().includes(q)||(c.tel||'').includes(q)).slice(0,6);
-  $('scan-results').innerHTML=res.map(c=>`<button class="prep-chip" style="text-align:left;" onclick="asignarLealtadPorCodigo('${encodeURIComponent(c.codigo||'')}')"><svg class="ic"><use href="#i-receipt"/></svg> <b>&nbsp;${esc(c.nombre)}</b>&nbsp;· ${c.sellos||0}/${ltMeta()}${(c.premios||0)>0?' · '+c.premios:''}</button>`).join('');
+  $('scan-results').innerHTML=res.map(c=>`<button class="prep-chip" style="text-align:left;" onclick="asignarLealtadPorCodigo('${encodeURIComponent(c.codigo||'')}')"><svg class="ic" viewBox="0 0 24 24"><use href="#i-receipt"/></svg> <b>&nbsp;${esc(c.nombre)}</b>&nbsp;· ${c.sellos||0}/${ltMeta()}${(c.premios||0)>0?' · '+c.premios:''}</button>`).join('');
 };
 window.asignarLealtadPorCodigo=cod=>{
   // El código viaja codificado dentro del atributo onclick: escapar a
@@ -12324,18 +12375,18 @@ window.canjearPremio=()=>{
 function renderOpLealtad(){
   const el=$('op-lealtad');if(!el)return;
   if(!lealtadActual){
-    el.innerHTML=`<button class="btn bs bfull bsm" onclick="abrirScanLealtad()" style="border-style:dashed;"><svg class="ic"><use href="#i-receipt"/></svg> Tarjeta de lealtad — escanear</button>`;
+    el.innerHTML=`<button class="btn bs bfull bsm" onclick="abrirScanLealtad()" style="border-style:dashed;"><svg class="ic" viewBox="0 0 24 24"><use href="#i-receipt"/></svg> Tarjeta de lealtad — escanear</button>`;
     return;
   }
   const c=lealtadActual;
   el.innerHTML=`<div style="background:color-mix(in srgb, var(--gold) 12%, var(--surface));border-left:4px solid var(--gold);border-radius:var(--rsm);padding:8px 10px;display:flex;align-items:center;gap:8px;">
-    <span style="font-size:16px;"><svg class="ic"><use href="#i-receipt"/></svg> </span>
+    <span style="font-size:16px;"><svg class="ic" viewBox="0 0 24 24"><use href="#i-receipt"/></svg> </span>
     <div style="flex:1;min-width:0;">
       <div style="font-weight:800;font-size:12.5px;">${esc(c.nombre)}</div>
       <div style="font-size:10.5px;color:var(--text2);">${c.sellos||0}/${ltMeta()} sellos${(c.premios||0)>0?` · ${c.premios} premio${c.premios===1?'':'s'}`:''}${canjeActivo?' · <b style="color:var(--accent)">canje aplicado</b>':''}</div>
     </div>
     ${(c.premios||0)>0&&!canjeActivo?`<button class="btn bor bxs" onclick="canjearPremio()">Canjear</button>`:''}
-    <button class="oi-del" onclick="quitarLealtad()"><svg class="ic"><use href="#i-x"/></svg></button>
+    <button class="oi-del" onclick="quitarLealtad()"><svg class="ic" viewBox="0 0 24 24"><use href="#i-x"/></svg></button>
   </div>`;
 }
 // Sello automático: se llama desde cobrar() SOLO cuando la venta se guardó
@@ -12383,7 +12434,7 @@ function renderMenuPublico(){
   if(MV.enviado){
     el.innerHTML=`<div class="mv-top"><div class="mv-marca">${esc(marca())}</div><div class="mv-sub">Tu lugar está apartado</div></div>
       <div class="mv-ok">
-        <div style="font-size:52px;color:var(--accent);"><svg class="ic"><use href="#i-check"/></svg></div>
+        <div style="font-size:52px;color:var(--accent);"><svg class="ic" viewBox="0 0 24 24"><use href="#i-check"/></svg></div>
         <div style="font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#7a8a76;font-weight:800;">Tu folio</div>
         <div class="mv-folio">${MV.enviado.folio}</div>
         <div style="font-size:15px;max-width:26ch;line-height:1.55;">
@@ -12513,7 +12564,7 @@ function renderPantallaCliente(d){
   }
   if(d.estado==='gracias'){
     el.innerHTML=marca+`<div class="pv-centro">
-      <div style="font-size:clamp(44px,7vw,96px);color:var(--accent);"><svg class="ic"><use href="#i-leaf"/></svg></div>
+      <div style="font-size:clamp(44px,7vw,96px);color:var(--accent);"><svg class="ic" viewBox="0 0 24 24"><use href="#i-leaf"/></svg></div>
       <div style="font-size:clamp(30px,4.6vw,62px);font-weight:800;">¡Gracias!</div>
       <div style="font-size:clamp(14px,1.7vw,24px);color:#9db394;">Que lo disfrutes · Pide tu tarjeta de sellos</div>
     </div>`;
@@ -12677,7 +12728,7 @@ function renderTarjetaPublica(){
     const cargado=(typeof READY!=='undefined'&&READY)||D.productos.length>0;
     el.innerHTML=cargado
       ?`<div style="padding:60px 24px;text-align:center;font-family:'DM Sans',sans-serif;color:#8a7a68;">
-          <div style="font-size:42px;margin-bottom:12px;color:var(--accent);"><svg class="ic"><use href="#i-leaf"/></svg></div>
+          <div style="font-size:42px;margin-bottom:12px;color:var(--accent);"><svg class="ic" viewBox="0 0 24 24"><use href="#i-leaf"/></svg></div>
           <div style="font-family:'Playfair Display',serif;font-size:22px;color:#D9481C;font-weight:800;margin-bottom:8px;">${esc(marca())}</div>
           <div style="font-size:14px;margin-bottom:6px;">No encontramos la tarjeta <b>${esc(_tarjetaCode)}</b></div>
           <div style="font-size:12px;">Revisa el link o pide tu tarjeta en el mostrador de Ciudad UP.</div>
@@ -12858,7 +12909,7 @@ function renderSugerencias(){
       <span><b>Hazlo ${esc(sc.combo.nombre)}</b> · + ${esc(sc.falta)}</span><span class="sug-p">+${fmt(sc.mas)}</span></button>`:'';
   if(!sug.length){ box.innerHTML=`<div class="op-sug">${comboHtml}</div>`; return; }
   box.innerHTML=`<div class="op-sug">${comboHtml}
-    <div class="op-sug-t"><span><svg class="ic"><use href="#i-bolt"/></svg> Ofrécele al cliente</span>${hoy>0?`<span class="op-sug-hoy">hoy +${fmt(hoy)}</span>`:''}</div>
+    <div class="op-sug-t"><span><svg class="ic" viewBox="0 0 24 24"><use href="#i-bolt"/></svg> Ofrécele al cliente</span>${hoy>0?`<span class="op-sug-hoy">hoy +${fmt(hoy)}</span>`:''}</div>
     <div class="op-sug-chips">${sug.map(p=>`<button class="sug-chip" onclick="addSugerido(${p.id})" title="${(p.desc||'').replace(/"/g,'&quot;')}">
       <span>${p.nombre}</span><span class="sug-p">+${fmt(p.precio)}</span>
     </button>`).join('')}</div>
@@ -12918,7 +12969,7 @@ function renderOrder(){
   $('op-items').innerHTML=order.length===0?`<p style="color:var(--text3);font-size:12.5px;padding:14px 0;text-align:center;">Toca un producto para agregar</p>`:
     order.map((o,ix)=>`<div class="oi">
       <div style="flex:1;min-width:0;">
-        <div class="oi-name">${o.sug?'<span title="Vendido por sugerencia" style="color:var(--gold);"><svg class="ic"><use href="#i-bolt"/></svg> </span> ':''}${o.nombre}</div>
+        <div class="oi-name">${o.sug?'<span title="Vendido por sugerencia" style="color:var(--gold);"><svg class="ic" viewBox="0 0 24 24"><use href="#i-bolt"/></svg> </span> ':''}${o.nombre}</div>
         ${o.prep&&o.prep.length?`<div class="oi-prep">${o.prep.join(' · ')}</div>`:''}
         <input class="oi-nota" value="${o.nota||''}" placeholder="nota…" oninput="setNotaIdx(${ix},this.value)">
       </div>
@@ -12928,7 +12979,7 @@ function renderOrder(){
         <button class="qbtn" onclick="chgQtyIdx(${ix},1)">+</button>
       </div>
       <span class="oi-price">${fmt(o.precio*o.qty)}</span>
-      <button class="oi-del" onclick="chgQtyIdx(${ix},-99)"><svg class="ic"><use href="#i-x"/></svg></button>
+      <button class="oi-del" onclick="chgQtyIdx(${ix},-99)"><svg class="ic" viewBox="0 0 24 24"><use href="#i-x"/></svg></button>
     </div>`).join('');
 }
 
@@ -13997,11 +14048,11 @@ function renderHistorial(){
           <span class="mono fw7 ${v.anulada?'ar':'ag'}" style="font-size:16px;">${v.anulada?'ANULADA':fmt(v.total)}</span>
           <span class="badge ${esMixta(v)?'xg':(v.metodo==='efectivo'?'xb':'xy')}" title="${esMixta(v)?etiquetaPago(v):''}">${iconoPago(v)}</span>
           ${mpBadge(v)}
-          ${!v.anulada?`<button class="btn bs bxs" onclick="openVentaModal(${v.id})"><svg class="ic"><use href="#i-edit"/></svg></button><button class="btn bd bxs" onclick="anularVenta(${v.id})">Anular</button>`:'<span class="badge xr">Anulada</span>'}
+          ${!v.anulada?`<button class="btn bs bxs" onclick="openVentaModal(${v.id})"><svg class="ic" viewBox="0 0 24 24"><use href="#i-edit"/></svg></button><button class="btn bd bxs" onclick="anularVenta(${v.id})">Anular</button>`:'<span class="badge xr">Anulada</span>'}
         </div>
       </div>
       <div class="venta-items">${(v.items||[]).map(i=>`<span class="vi-tag">${i.nombre}×${i.qty}${i.nota?' ('+i.nota+')':''}</span>`).join('')}</div>
-      <div style="margin-top:5px;text-align:right;"><button class="btn bs bxs" onclick="reprintTicket(${v.id})"><svg class="ic"><use href="#i-printer"/></svg> Reimprimir</button></div>
+      <div style="margin-top:5px;text-align:right;"><button class="btn bs bxs" onclick="reprintTicket(${v.id})"><svg class="ic" viewBox="0 0 24 24"><use href="#i-printer"/></svg> Reimprimir</button></div>
     </div>`).join('');
 }
 
@@ -14235,7 +14286,7 @@ function ordCard(v){
   const items=v.items.map(i=>{
     const prep=prepTexto(i);
     const porc=done?'':porcionesTexto(i);
-    return `<b>${i.qty}×</b> ${i.nombre}${prep?`<br><span style="font-size:11.5px;color:var(--accent);padding-left:14px;">${prep}</span>`:''}${porc?`<br><span style="font-size:10.5px;color:var(--text3);padding-left:14px;">Porción: ${esc(porc)}</span>`:''}${i.nota?` <span style="color:var(--gold);"><svg class="ic"><use href="#i-receipt"/></svg> ${i.nota}</span>`:''}`;
+    return `<b>${i.qty}×</b> ${i.nombre}${prep?`<br><span style="font-size:11.5px;color:var(--accent);padding-left:14px;">${prep}</span>`:''}${porc?`<br><span style="font-size:10.5px;color:var(--text3);padding-left:14px;">Porción: ${esc(porc)}</span>`:''}${i.nota?` <span style="color:var(--gold);"><svg class="ic" viewBox="0 0 24 24"><use href="#i-receipt"/></svg> ${i.nota}</span>`:''}`;
   }).join('<br>');
   const totalMin=done?Math.round((v.prep.tsEntrega-(v.tsCobro||v.id))/60000):null;
   return `<div class="ord-card ${cls} ${_ordSeen.has(String(v.id))?'':'ord-nueva'}" data-oid="${v.id}">
@@ -14249,22 +14300,22 @@ function ordCard(v){
     <div class="ord-items">${items}</div>
     ${v.nota?`<div style="font-size:11.5px;color:var(--gold);">${v.nota}</div>`:''}
     <div class="ord-meta">
-      <span><svg class="ic"><use href="#i-clock"/></svg> Cobro ${hhmm(v.tsCobro||v.id)}</span>
-      ${v.cliente?`<span><svg class="ic"><use href="#i-user"/></svg> ${v.cliente}</span>`:''}
-      <span><svg class="ic"><use href="#i-user"/></svg> ${v.vendedorNombre||'—'}</span>
+      <span><svg class="ic" viewBox="0 0 24 24"><use href="#i-clock"/></svg> Cobro ${hhmm(v.tsCobro||v.id)}</span>
+      ${v.cliente?`<span><svg class="ic" viewBox="0 0 24 24"><use href="#i-user"/></svg> ${v.cliente}</span>`:''}
+      <span><svg class="ic" viewBox="0 0 24 24"><use href="#i-user"/></svg> ${v.vendedorNombre||'—'}</span>
       <span title="${esMixta(v)?etiquetaPago(v):''}">${iconoPago(v)}</span>
     </div>
     <div class="ord-hist">${ordHistLinea(v)}</div>
     ${done
       ?(esAdminOGerente()?`<div class="ord-btns"><button class="btn bs bfull bsm" onclick="reabrirOrden(${v.id})">Reabrir</button></div>`:'')
       :`<div class="ord-seg">
-        <button class="${v.prep.estado==='cobrada'?'on':''}" onclick="setEstadoOrden(${v.id},'cobrada')"><svg class="ic"><use href="#i-receipt"/></svg> Cobrada</button>
+        <button class="${v.prep.estado==='cobrada'?'on':''}" onclick="setEstadoOrden(${v.id},'cobrada')"><svg class="ic" viewBox="0 0 24 24"><use href="#i-receipt"/></svg> Cobrada</button>
         <button class="${v.prep.estado==='preparando'?'on':''}" onclick="setEstadoOrden(${v.id},'preparando')">En prep.</button>
         <button class="${v.prep.estado==='lista'?'on':''}" onclick="setEstadoOrden(${v.id},'lista')">Lista</button>
       </div>
       <div class="ord-btns">
-        <button class="btn bs" onclick="reprintComanda(${v.id})" title="Reimprimir comanda" style="min-width:52px;"><svg class="ic"><use href="#i-printer"/></svg> </button>
-        <button class="btn bp bfull" onclick="entregarOrden(${v.id})"><svg class="ic"><use href="#i-box"/></svg> Orden entregada</button>
+        <button class="btn bs" onclick="reprintComanda(${v.id})" title="Reimprimir comanda" style="min-width:52px;"><svg class="ic" viewBox="0 0 24 24"><use href="#i-printer"/></svg> </button>
+        <button class="btn bp bfull" onclick="entregarOrden(${v.id})"><svg class="ic" viewBox="0 0 24 24"><use href="#i-box"/></svg> Orden entregada</button>
       </div>`}
   </div>`;
 }
@@ -14542,7 +14593,7 @@ function renderPrepedidos(){
       </div>
       <span class="mono" style="font-size:12.5px;font-weight:700;">${fmt(p.total)}</span>
       <button class="btn bp bsm" onclick="cargarPrepedido(${Number(p.id)||0})">Cargar</button>
-      <button class="btn bd bxs" onclick="descartarPrepedido(${Number(p.id)||0})" title="Descartar"><svg class="ic"><use href="#i-x"/></svg></button>
+      <button class="btn bd bxs" onclick="descartarPrepedido(${Number(p.id)||0})" title="Descartar"><svg class="ic" viewBox="0 0 24 24"><use href="#i-x"/></svg></button>
     </div>`).join('');
   // Campanita solo cuando llega uno nuevo
   if(list.length>_prepVistos){
@@ -14604,7 +14655,7 @@ function renderPosOrdenes(){
       <span class="pos-oc-folio">${v.ticket}</span>
       <span class="ord-timer" data-tsc="${ts}">${fmtMinSec(Date.now()-ts)}</span>
       <span class="pos-oc-est">${est.icon}</span>
-      <button class="pos-oc-done" onclick="event.stopPropagation();entregarOrden(${v.id})" title="Orden entregada"><svg class="ic"><use href="#i-box"/></svg> </button>
+      <button class="pos-oc-done" onclick="event.stopPropagation();entregarOrden(${v.id})" title="Orden entregada"><svg class="ic" viewBox="0 0 24 24"><use href="#i-box"/></svg> </button>
     </div>`;
   }).join('');
 }
@@ -14730,7 +14781,7 @@ function renderOrdStats(){
           <option value="semana" ${per==='semana'?'selected':''}>Esta semana</option>
           <option value="mes" ${per==='mes'?'selected':''}>Este mes</option>
         </select>
-        <button class="btn bs bsm" onclick="ordExportCSV()"><svg class="ic"><use href="#i-download"/></svg> CSV</button>
+        <button class="btn bs bsm" onclick="ordExportCSV()"><svg class="ic" viewBox="0 0 24 24"><use href="#i-download"/></svg> CSV</button>
       </div>
     </div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:12px;">
@@ -14742,7 +14793,7 @@ function renderOrdStats(){
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;font-size:12.5px;">
       <div>
         <div class="ct">Extremos</div>
-        ${rapida?`<div><svg class="ic"><use href="#i-trophy"/></svg> Más rápida: <b>${rapida.v.ticket}</b> — ${rapida.m.toFixed(1)} min</div><div><svg class="ic"><use href="#i-clock"/></svg> Más tardada: <b>${lenta.v.ticket}</b> — ${lenta.m.toFixed(1)} min</div>`:'<div style="color:var(--text3);">Sin datos</div>'}
+        ${rapida?`<div><svg class="ic" viewBox="0 0 24 24"><use href="#i-trophy"/></svg> Más rápida: <b>${rapida.v.ticket}</b> — ${rapida.m.toFixed(1)} min</div><div><svg class="ic" viewBox="0 0 24 24"><use href="#i-clock"/></svg> Más tardada: <b>${lenta.v.ticket}</b> — ${lenta.m.toFixed(1)} min</div>`:'<div style="color:var(--text3);">Sin datos</div>'}
         ${horasTop.length?`<div style="margin-top:6px;">Horas pico: ${horasTop.map(([h,c])=>`<b>${h}:00</b> (${c})`).join(' · ')}</div>`:''}
       </div>
       <div>
@@ -14786,7 +14837,7 @@ window.openVentaModal=id=>{
     <div class="fg" style="margin-top:10px;"><label>Nota / Corrección</label><input type="text" id="vm-nota" value="${v.nota||''}" placeholder="Nota o corrección"></div>
     <div style="display:flex;gap:8px;margin-top:8px;">
       <button class="btn bp" onclick="saveVentaNota(${v.id})">Guardar</button>
-      <button class="btn bs" onclick="reprintTicket(${v.id})"><svg class="ic"><use href="#i-printer"/></svg> Reimprimir</button>
+      <button class="btn bs" onclick="reprintTicket(${v.id})"><svg class="ic" viewBox="0 0 24 24"><use href="#i-printer"/></svg> Reimprimir</button>
       ${v.anulada
         ?`<span class="badge xr" style="align-self:center;">Anulada${v.anuladaMotivo?' · '+v.anuladaMotivo:''}</span>`
         :`<button class="btn bd" onclick="anularVenta(${v.id});$('venta-modal').style.display='none'">Anular</button>`}
@@ -15055,7 +15106,7 @@ window.irAConteo=()=>{
 function avisoConteoHtml(){
   const p=conteoPendienteHoy(); if(!p) return '';
   return `<div onclick="irAConteo()" style="cursor:pointer;display:flex;gap:10px;align-items:center;background:var(--surface2);border-radius:var(--rsm);padding:11px 13px;margin-bottom:10px;">
-    <svg class="ic" style="width:20px;height:20px;color:var(--gold);flex:none;"><use href="#i-list"/></svg>
+    <svg class="ic" viewBox="0 0 24 24" style="width:20px;height:20px;color:var(--gold);flex:none;"><use href="#i-list"/></svg>
     <div style="flex:1;min-width:0;"><div style="font-size:13.5px;font-weight:650;">Antes de cerrar: falta el conteo</div>
     <div style="font-size:12.5px;color:var(--text2);">${p.faltan} de ${p.total} artículos sin contar · toca para ir</div></div>
     <span style="color:var(--text3);font-size:16px;">›</span></div>`;
@@ -15325,8 +15376,8 @@ function renderCaja(){
         ${r.tipo==='cambio'?`<div style="font-size:10.5px;color:var(--text2);">Entró ${denomTxt(r.denomEntra)} · salió ${denomTxt(r.denomSale)}</div>`:''}</div>
       <div style="display:flex;align-items:center;gap:8px;">
         <span class="mono fw7 ${r.tipo==='retiro'?'ar':'at'}" style="font-size:13.5px;">${r.tipo==='cambio'?'cambio':(r.tipo==='retiro'?'−':'+')+fmt(r.monto)}</span>
-        <button class="btn bs bxs" onclick="editRetiro(${r.id})" title="Editar"><svg class="ic"><use href="#i-edit"/></svg></button>
-        <button class="btn bd bxs" onclick="delRetiro(${r.id})" title="Eliminar"><svg class="ic"><use href="#i-x"/></svg></button>
+        <button class="btn bs bxs" onclick="editRetiro(${r.id})" title="Editar"><svg class="ic" viewBox="0 0 24 24"><use href="#i-edit"/></svg></button>
+        <button class="btn bd bxs" onclick="delRetiro(${r.id})" title="Eliminar"><svg class="ic" viewBox="0 0 24 24"><use href="#i-x"/></svg></button>
       </div>
     </div>`).join('');
 
@@ -15380,8 +15431,8 @@ function renderCorteInfo(){
           <span class="mono" style="font-size:11.5px;">${c.fecha} ${c.hora||''}</span>
           <div style="display:flex;gap:6px;align-items:center;">
             <span class="badge ${c.diferencia>=0?'xg':'xr'}">${diffIcon}: ${fmt(Math.abs(c.diferencia))}</span>
-            <button class="btn bs bxs" onclick="printCorteById(${c.id})"><svg class="ic"><use href="#i-printer"/></svg> </button>
-            <button class="btn bd bxs" onclick="delCorte(${c.id})"><svg class="ic"><use href="#i-x"/></svg></button>
+            <button class="btn bs bxs" onclick="printCorteById(${c.id})"><svg class="ic" viewBox="0 0 24 24"><use href="#i-printer"/></svg> </button>
+            <button class="btn bd bxs" onclick="delCorte(${c.id})"><svg class="ic" viewBox="0 0 24 24"><use href="#i-x"/></svg></button>
           </div>
         </div>
         <div class="sr" style="font-size:11.5px;"><span>Ventas: ${fmt(c.ventasTotal)}</span><span>Esperado: ${fmt(c.esperado)}</span><span>Contado: ${fmt(c.contado)}</span></div>
@@ -16067,7 +16118,7 @@ function tkRender(){
       <label class="btn bs bfull" style="cursor:pointer;justify-content:center;${TK.leyendo?'pointer-events:none;opacity:.5;':''}">
         Elegir foto o PDF<input type="file" accept="image/*,application/pdf" multiple style="display:none" onchange="tkArchivos(this.files);this.value=''"></label>
       <div class="tk-thumbs">${TK.archivos.map((a,k)=>`<div>${a.vista?`<img src="${a.vista}" alt="">`:`PDF<br>${esc(a.nombre).slice(0,24)}`}
-        ${TK.leyendo?'':`<button class="btn bs bxs" onclick="tkQuitarArchivo(${k})"><svg class="ic"><use href="#i-x"/></svg></button>`}</div>`).join('')}</div>
+        ${TK.leyendo?'':`<button class="btn bs bxs" onclick="tkQuitarArchivo(${k})"><svg class="ic" viewBox="0 0 24 24"><use href="#i-x"/></svg></button>`}</div>`).join('')}</div>
       ${TK.error?`<div class="tk-av">${esc(TK.error)}</div>`:''}
       <button class="btn bp bfull" onclick="tkLeer()" ${!TK.archivos.length||TK.leyendo?'disabled':''}>${TK.leyendo?'Leyendo el ticket… (unos 20 a 40 segundos)':'Leer ticket'}</button>`;
     return;
@@ -16107,7 +16158,7 @@ function tkRender(){
       <select class="tk-art" onchange="tkFila(${k},'art',this.value)">${opts(f.art)}</select>
       <div class="tk-num"><input type="number" step="any" value="${f.q}" oninput="tkFila(${k},'q',this.value)"><span>${esc(inv?inv.unit:(f.ut||'pz'))}</span></div>
       <div class="tk-num">$<input type="number" step="0.01" value="${f.i}" oninput="tkFila(${k},'i',this.value)"></div>
-      <button class="btn bs bxs" onclick="tkQuitarFila(${k})" title="Quitar renglón"><svg class="ic"><use href="#i-x"/></svg></button>
+      <button class="btn bs bxs" onclick="tkQuitarFila(${k})" title="Quitar renglón"><svg class="ic" viewBox="0 0 24 24"><use href="#i-x"/></svg></button>
       <div class="tk-info" id="tk-info-${k}">${tkInfo(f,k)}</div></div>`;}).join('')}
     <label style="display:flex;align-items:flex-start;gap:8px;font-size:12.5px;color:var(--text2);margin:10px 0;cursor:pointer;line-height:1.4;">
       <input type="checkbox" style="width:auto;margin:2px 0 0;" ${c.yaContado?'checked':''} onchange="tkCab('yaContado',this.checked)">
@@ -16646,9 +16697,9 @@ function renderGastos(){
       <td>${mi[r.metodo]||''}${r.pendientePago?' <span class="badge xb" style="background:var(--gold-bg);color:var(--goldd);">por pagar</span>':''}</td>
       <td class="mono ar fw7">${fmt(r.monto)}</td>
       <td style="display:flex;gap:3px;" onclick="event.stopPropagation();">
-        ${r.foto?`<button class="btn bs bxs" onclick="verFotoTicket(${r.id})" title="Ver foto del ticket"><svg class="ic"><use href="#i-receipt"/></svg></button>`:`<button class="btn bs bxs" onclick="adjuntarFotoGasto(${r.id})" title="Adjuntar foto del ticket" style="opacity:.55;"><svg class="ic"><use href="#i-receipt"/></svg></button>`}
-        <button class="btn bs bxs" onclick="editGasto(${r.id})" title="Editar"><svg class="ic"><use href="#i-edit"/></svg></button>
-        <button class="btn bd bxs" onclick="delGasto(${r.id})" title="Eliminar"><svg class="ic"><use href="#i-x"/></svg></button>
+        ${r.foto?`<button class="btn bs bxs" onclick="verFotoTicket(${r.id})" title="Ver foto del ticket"><svg class="ic" viewBox="0 0 24 24"><use href="#i-receipt"/></svg></button>`:`<button class="btn bs bxs" onclick="adjuntarFotoGasto(${r.id})" title="Adjuntar foto del ticket" style="opacity:.55;"><svg class="ic" viewBox="0 0 24 24"><use href="#i-receipt"/></svg></button>`}
+        <button class="btn bs bxs" onclick="editGasto(${r.id})" title="Editar"><svg class="ic" viewBox="0 0 24 24"><use href="#i-edit"/></svg></button>
+        <button class="btn bd bxs" onclick="delGasto(${r.id})" title="Eliminar"><svg class="ic" viewBox="0 0 24 24"><use href="#i-x"/></svg></button>
       </td>
     </tr>`+(pt.length?`<tr id="gpart-${r.id}" style="display:none;"><td colspan="8" style="padding:0 10px 12px;">
       <div style="background:var(--surface2);border-radius:var(--rsm);padding:11px 13px;">
@@ -16742,7 +16793,7 @@ function renderPropinasNomina(mon){
   el.innerHTML=`<div class="card" style="padding:14px;border-left:4px solid var(--gold);">
     <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
       <div>
-        <div style="font-weight:800;font-size:13.5px;"><svg class="ic"><use href="#i-user"/></svg> Propinas de la semana: <span class="mono" style="color:var(--gold);font-size:16px;">${fmt(total)}</span></div>
+        <div style="font-weight:800;font-size:13.5px;"><svg class="ic" viewBox="0 0 24 24"><use href="#i-user"/></svg> Propinas de la semana: <span class="mono" style="color:var(--gold);font-size:16px;">${fmt(total)}</span></div>
         <div style="font-size:11.5px;color:var(--text3);margin-top:2px;">De los cortes de tarjeta · reparto proporcional a horas checadas</div>
       </div>
       ${yaRepartidas
@@ -16823,7 +16874,7 @@ function renderNomina(){
           <span class="mono ay">${fmt(e.totalSem)}</span>
         </div>
       </div>
-      <button class="btn bs bsm" onclick="editEmpleado(${e.id})"><svg class="ic"><use href="#i-edit"/></svg> Editar empleado</button>
+      <button class="btn bs bsm" onclick="editEmpleado(${e.id})"><svg class="ic" viewBox="0 0 24 24"><use href="#i-edit"/></svg> Editar empleado</button>
     </div>`;
   }).join('');
 
@@ -16836,8 +16887,8 @@ function renderNomina(){
         <span style="font-size:11.5px;color:var(--text3);margin-left:6px;">${x.concepto||''}</span></div>
       <div style="display:flex;align-items:center;gap:8px;">
         <span class="mono fw7 ${x.tipo==='extra'?'at':'ar'}" style="font-size:13.5px;">${x.tipo==='extra'?'+':'-'}${fmt(x.monto)}</span>
-        <button class="btn bs bxs" onclick="editExtra(${x.id})" title="Editar"><svg class="ic"><use href="#i-edit"/></svg></button>
-        <button class="btn bd bxs" onclick="delExtra(${x.id})" title="Eliminar"><svg class="ic"><use href="#i-x"/></svg></button>
+        <button class="btn bs bxs" onclick="editExtra(${x.id})" title="Editar"><svg class="ic" viewBox="0 0 24 24"><use href="#i-edit"/></svg></button>
+        <button class="btn bd bxs" onclick="delExtra(${x.id})" title="Eliminar"><svg class="ic" viewBox="0 0 24 24"><use href="#i-x"/></svg></button>
       </div></div>`;}).join('');
 
   if($('nom-desglose'))$('nom-desglose').innerHTML=
@@ -16862,8 +16913,8 @@ function renderNomina(){
       <td class="mono" style="font-size:11.5px;color:var(--text2);">${p.fecha}</td>
       <td><span class="badge xg">Sí</span></td>
       <td style="display:flex;gap:4px;">
-        <button class="btn bg bxs" onclick="editNomPago(${p.id})"><svg class="ic"><use href="#i-edit"/></svg></button>
-        <button class="btn bd bxs" onclick="delNomPago(${p.id})"><svg class="ic"><use href="#i-x"/></svg></button>
+        <button class="btn bg bxs" onclick="editNomPago(${p.id})"><svg class="ic" viewBox="0 0 24 24"><use href="#i-edit"/></svg></button>
+        <button class="btn bd bxs" onclick="delNomPago(${p.id})"><svg class="ic" viewBox="0 0 24 24"><use href="#i-x"/></svg></button>
       </td></tr>`).join('');
 }
 
@@ -17373,8 +17424,8 @@ function renderProv(){
           </div>
           <div style="display:flex;gap:3px;flex-shrink:0;">
             ${p.tel?`<a class="btn bsm" style="background:#25D366;color:#fff;text-decoration:none;font-size:11.5px;padding:4px 8px;border-radius:6px;" href="https://wa.me/52${p.tel.replace(/\D/g,'')}" target="_blank">WhatsApp</a>`:''}
-            <button class="btn bs bxs" onclick="editProvDir(${p.id})"><svg class="ic"><use href="#i-edit"/></svg></button>
-            <button class="btn bd bxs" onclick="delProvDir(${p.id})"><svg class="ic"><use href="#i-x"/></svg></button>
+            <button class="btn bs bxs" onclick="editProvDir(${p.id})"><svg class="ic" viewBox="0 0 24 24"><use href="#i-edit"/></svg></button>
+            <button class="btn bd bxs" onclick="delProvDir(${p.id})"><svg class="ic" viewBox="0 0 24 24"><use href="#i-x"/></svg></button>
           </div>
         </div>`).join('');
   }
@@ -17392,9 +17443,9 @@ function renderProv(){
             <div><span class="mono" style="font-size:11.5px;">${oc.fecha}</span> ${badge} <span style="font-size:11.5px;color:var(--text3);">· ${oc.items.length} insumos${oc.categoria?' · '+(CAT_OFICIALES.find(c=>c.key===oc.categoria)?.nombre||oc.categoria):''} · ${oc.creadaPor||''}</span></div>
             ${oc.estado==='pendiente'?`<div style="display:flex;gap:4px;">
               <button class="btn bsm" style="background:#25D366;color:#fff;" onclick="enviarOrdenWA(${oc.id})">Enviar</button>
-              <button class="btn bs bxs" onclick="copiarOrdenCompra(${oc.id})" title="Copiar el texto"><svg class="ic"><use href="#i-list"/></svg> </button>
+              <button class="btn bs bxs" onclick="copiarOrdenCompra(${oc.id})" title="Copiar el texto"><svg class="ic" viewBox="0 0 24 24"><use href="#i-list"/></svg> </button>
               <button class="btn bp bsm" onclick="recibirOrdenCompra(${oc.id})">Recibir todo</button>
-              <button class="btn bd bxs" onclick="cancelarOrdenCompra(${oc.id})"><svg class="ic"><use href="#i-x"/></svg></button>
+              <button class="btn bd bxs" onclick="cancelarOrdenCompra(${oc.id})"><svg class="ic" viewBox="0 0 24 24"><use href="#i-x"/></svg></button>
             </div>`:''}
           </div>
           ${oc.estado==='pendiente'?`<div style="display:flex;align-items:center;gap:7px;margin-top:6px;">
@@ -17518,8 +17569,8 @@ function renderSubs(){
       <div style="text-align:right;min-width:80px;"><div class="mono ag fw7" style="font-size:16px;">${fmt(s.monto)}</div>
       <button class="btn ${pg?'bs':'bp'} bxs" style="margin-top:5px;" onclick="tPago(${s.id})">${pg?'Sí':'Cobrar'}</button>
       <div style="display:flex;gap:3px;margin-top:4px;justify-content:flex-end;">
-        <button class="btn bs bxs" onclick="editSub(${s.id})" title="Editar"><svg class="ic"><use href="#i-edit"/></svg></button>
-        <button class="btn bd bxs" onclick="delSub(${s.id})" title="Eliminar"><svg class="ic"><use href="#i-x"/></svg></button>
+        <button class="btn bs bxs" onclick="editSub(${s.id})" title="Editar"><svg class="ic" viewBox="0 0 24 24"><use href="#i-edit"/></svg></button>
+        <button class="btn bd bxs" onclick="delSub(${s.id})" title="Eliminar"><svg class="ic" viewBox="0 0 24 24"><use href="#i-x"/></svg></button>
       </div></div></div>`;}).join('');
 }
 
@@ -18400,7 +18451,7 @@ function renderInvCuadre(){
   <div class="card" style="margin-bottom:12px;">
     <div class="sh"><span class="ct" style="margin-bottom:0;">Cuadre de inventario</span>
       <div style="display:flex;gap:5px;flex-wrap:wrap;">${btnPer('esta','Esta semana')}${btnPer('semana_pasada','Semana pasada')}${btnPer('4sem','Últimas 4 semanas')}
-        <button class="btn bd bsm" onclick="cuadrePDF()"><svg class="ic"><use href="#i-download"/></svg> Reporte PDF</button></div></div>
+        <button class="btn bd bsm" onclick="cuadrePDF()"><svg class="ic" viewBox="0 0 24 24"><use href="#i-download"/></svg> Reporte PDF</button></div></div>
     <p style="font-size:11.5px;color:var(--text3);margin:4px 0 10px;">${C.txt}: ${fmtFecha(C.desde)} al ${fmtFecha(C.hasta)}. Cada artículo va de su último conteo antes del período a su último conteo dentro del período. En pesos, al precio actual de cada insumo.</p>
     <div class="g2" style="gap:14px;">
       <div>
@@ -18869,7 +18920,7 @@ function renderSurtidoCard(){
       <td class="mono fw7" style="text-align:right;">${f.comprar>0?fmtCant(f.comprar,f.u):'—'}</td>
       <td class="mono" style="text-align:right;">${f.reponer?`<b>${fmtCant(f.reponer.q,f.reponer.u)}</b><div style="font-size:10.5px;color:var(--text3);">el ${f.reponer.dia}</div>`:'—'}</td>
       <td class="mono" style="text-align:right;">${f.costo!=null?fmt(f.costo):'—'}</td>
-      <td><button class="oi-del" title="No comprar esto" onclick="surtidoQuitar(${JSON.stringify(String(f.inv.id))},true)" style="font-size:13.5px;"><svg class="ic"><use href="#i-x"/></svg></button></td></tr>`).join('')).join('');
+      <td><button class="oi-del" title="No comprar esto" onclick="surtidoQuitar(${JSON.stringify(String(f.inv.id))},true)" style="font-size:13.5px;"><svg class="ic" viewBox="0 0 24 24"><use href="#i-x"/></svg></button></td></tr>`).join('')).join('');
   const revisar=S.revisar.length?`<details style="margin-top:10px;"><summary style="font-size:12.5px;font-weight:650;color:var(--goldd);cursor:pointer;">Recetas por revisar (${S.revisar.length}) — las que más dinero mueven y no cuadran con lo que de verdad se gasta</summary>
     <p style="font-size:11.5px;color:var(--text3);margin:6px 0;">Pesa una porción real y ajústala: el costo de cada venta y la orden de compra salen más exactos.</p>
     ${S.revisar.map(r=>{const uu=normUnit(r.inv.unit)==='g'?'kg':r.inv.unit, fx=normUnit(r.inv.unit)==='g'?1000:1;
@@ -18879,9 +18930,9 @@ function renderSurtidoCard(){
   return `<div class="card" style="margin-bottom:12px;border-left:4px solid var(--accent);">
     <div class="sh"><span class="ct" style="margin-bottom:0;">Orden de compra de la semana</span>
       <div style="display:flex;gap:5px;flex-wrap:wrap;">
-        <button class="btn bp bsm" onclick="ordenCompraPDF()"><svg class="ic"><use href="#i-printer"/></svg> Imprimir orden</button>
-        <button class="btn bs bsm" onclick="surtidoACompras()"><svg class="ic"><use href="#i-basket"/></svg> Pasar a Compras</button>
-        <button class="btn bs bsm" onclick="surtidoCopiar()"><svg class="ic"><use href="#i-list"/></svg> WhatsApp</button>
+        <button class="btn bp bsm" onclick="ordenCompraPDF()"><svg class="ic" viewBox="0 0 24 24"><use href="#i-printer"/></svg> Imprimir orden</button>
+        <button class="btn bs bsm" onclick="surtidoACompras()"><svg class="ic" viewBox="0 0 24 24"><use href="#i-basket"/></svg> Pasar a Compras</button>
+        <button class="btn bs bsm" onclick="surtidoCopiar()"><svg class="ic" viewBox="0 0 24 24"><use href="#i-list"/></svg> WhatsApp</button>
       </div></div>
     <p style="font-size:11.5px;color:var(--text3);margin:4px 0 8px;"><b>Se usa/semana</b> = consumo REAL de los conteos (lo que había + lo que llegó − lo que quedó, ${S.desde} a ${S.hasta}); si un artículo no tiene suficientes conteos, se usa la receta. Se compra lo de la semana + stock de seguridad (según cuánto varía el consumo; ve la pestaña Control) − lo que hay. Lo perecedero se parte según cuántos días dura: el sábado solo lo que se usa antes de que caduque y el resto se repone el día que dice (modelo de programación lineal, nov-2026: −7.4% del costo y sin merma). ≈ <b>${fmt(S.total)}</b> el sábado${S.totalRepo?` + <b>${fmt(S.totalRepo)}</b> entre semana`:''}, a los últimos precios.</p>
     ${S.filas.length?`<div style="overflow-x:auto;"><table class="tbl" style="font-size:12.5px;"><thead><tr><th>Artículo</th><th style="text-align:right;">Se usa / sem</th><th style="text-align:right;">Receta</th><th style="text-align:right;">Compras</th><th style="text-align:right;">Hay</th><th style="text-align:right;">Sábado</th><th style="text-align:right;">Reponer</th><th style="text-align:right;">≈ $ sáb</th><th></th></tr></thead><tbody>${filas}</tbody></table></div>`:'<p style="font-size:12.5px;color:var(--accent);">Hay de todo para la semana.</p>'}
@@ -19560,7 +19611,7 @@ function renderInvCaptura(){
               ${(()=>{const desde=ultimo?.fecha||'0000';const ll=llegadasDe(p.id,desde);
                 if(!ll.length) return '';
                 const tot=r2(ll.reduce((a,x)=>a+x.q,0));
-                return `<div style="font-size:11.5px;margin-top:3px;color:var(--blue,#1565c0);font-weight:560;"><svg class="ic"><use href="#i-truck"/></svg> Llegó +${tot} ${p.unidadOf||p.unit||''} (${[...new Set(ll.map(x=>x.fecha.slice(8)+'/'+x.fecha.slice(5,7)))].join(', ')}) — cuéntalo aunque esté guardado</div>`;})()}
+                return `<div style="font-size:11.5px;margin-top:3px;color:var(--blue,#1565c0);font-weight:560;"><svg class="ic" viewBox="0 0 24 24"><use href="#i-truck"/></svg> Llegó +${tot} ${p.unidadOf||p.unit||''} (${[...new Set(ll.map(x=>x.fecha.slice(8)+'/'+x.fecha.slice(5,7)))].join(', ')}) — cuéntalo aunque esté guardado</div>`;})()}
               ${capturado?'':`<div style="font-size:10.5px;color:var(--orange);margin-top:3px;">Pendiente de capturar</div>`}
             </div>
             <div style="display:flex;gap:6px;align-items:center;">
@@ -19622,12 +19673,12 @@ function renderInvDashboard(){
       <div class="sh">
         <span class="ct" style="margin-bottom:0;color:var(--red);">Compras urgentes (${bajos.length})</span>
         <div style="display:flex;gap:5px;">
-          <button class="btn bp bsm" onclick="crearOrdenCompra()"><svg class="ic"><use href="#i-receipt"/></svg> Orden de compra completa</button>
+          <button class="btn bp bsm" onclick="crearOrdenCompra()"><svg class="ic" viewBox="0 0 24 24"><use href="#i-receipt"/></svg> Orden de compra completa</button>
           <button class="btn bs bsm" onclick="crearOrdenCompra('frutas_verduras')">Fruta y verdura</button>
           <button class="btn bs bsm" onclick="crearOrdenCompra('desechables')">Desechables</button>
-          <button class="btn bs bsm" onclick="crearOrdenCompra('abarrotes')"><svg class="ic"><use href="#i-cart"/></svg> Abarrotes</button>
+          <button class="btn bs bsm" onclick="crearOrdenCompra('abarrotes')"><svg class="ic" viewBox="0 0 24 24"><use href="#i-cart"/></svg> Abarrotes</button>
           <button class="btn bs bsm" onclick="crearOrdenCompra('lacteos_proteinas')">Lácteos y proteínas</button>
-          <button class="btn bd bsm" onclick="invExportarCompras()"><svg class="ic"><use href="#i-list"/></svg> Copiar lista</button>
+          <button class="btn bd bsm" onclick="invExportarCompras()"><svg class="ic" viewBox="0 0 24 24"><use href="#i-list"/></svg> Copiar lista</button>
         </div>
       </div>
       <div style="display:flex;flex-direction:column;gap:6px;margin-top:10px;">
@@ -19727,7 +19778,7 @@ function renderInvDashboard(){
             <td class="mono ag fw7" style="font-size:11.5px;">${valor>0?fmt(valor):'—'}</td>
             <td><span class="badge" style="background:${e.bg};color:${e.color};">${e.icono} ${e.label}</span></td>
             <td style="display:flex;gap:3px;">
-              ${sugerido!=null?`<button class="btn bs bxs" onclick="invAplicarMinSugerido(${p.id})" title="Aplicar mínimo sugerido (${sugerido.toFixed(1)})"><svg class="ic"><use href="#i-target"/></svg></button>`:''}
+              ${sugerido!=null?`<button class="btn bs bxs" onclick="invAplicarMinSugerido(${p.id})" title="Aplicar mínimo sugerido (${sugerido.toFixed(1)})"><svg class="ic" viewBox="0 0 24 24"><use href="#i-target"/></svg></button>`:''}
             </td>
           </tr>`;
         }).join('')}
@@ -19821,10 +19872,10 @@ function renderInvAdmin(){
     <div class="sh">
       <span class="ct" style="margin-bottom:0;">Configuración de Productos</span>
       <div style="display:flex;gap:6px;flex-wrap:wrap;">
-        <button class="btn bp bsm" onclick="invDedupePorNombre()" title="Detecta nombres duplicados y deja solo 1 (el que tiene inventario)" style="font-weight:700;"><svg class="ic"><use href="#i-wrench"/></svg> Eliminar duplicados</button>
+        <button class="btn bp bsm" onclick="invDedupePorNombre()" title="Detecta nombres duplicados y deja solo 1 (el que tiene inventario)" style="font-weight:700;"><svg class="ic" viewBox="0 0 24 24"><use href="#i-wrench"/></svg> Eliminar duplicados</button>
         <button class="btn bbl bsm" onclick="invRecategorizar()" title="Mueve productos a su categoría correcta (por ejemplo, vasos a desechables)" style="font-weight:700;">Recategorizar</button>
-        <button class="btn bor bsm" onclick="invLimpiarDuplicados()" title="Buscar nombres similares (con aliases) y mergearlos"><svg class="ic"><use href="#i-list"/></svg> Mergear similares</button>
-        <button class="btn bd bsm" onclick="invMostrarSoloOficiales()" title="Eliminar todo lo que no esté en el Excel oficial"><svg class="ic"><use href="#i-wrench"/></svg> Solo oficiales</button>
+        <button class="btn bor bsm" onclick="invLimpiarDuplicados()" title="Buscar nombres similares (con aliases) y mergearlos"><svg class="ic" viewBox="0 0 24 24"><use href="#i-list"/></svg> Mergear similares</button>
+        <button class="btn bd bsm" onclick="invMostrarSoloOficiales()" title="Eliminar todo lo que no esté en el Excel oficial"><svg class="ic" viewBox="0 0 24 24"><use href="#i-wrench"/></svg> Solo oficiales</button>
       </div>
     </div>
     <p style="font-size:11.5px;color:var(--text2);margin:6px 0 12px;">Edita mínimos, precios y elimina productos. Los precios y costos solo los ves tú (Admin).</p>
@@ -19854,8 +19905,8 @@ function renderInvAdmin(){
             <td class="mono ${sugerido!=null?'ag':''}" style="font-size:11.5px;">${sugerido!=null?sugerido.toFixed(2):'—'}</td>
             <td><input type="number" step="0.01" min="0" value="${p.precio||0}" onchange="invSetPrecio(${p.id},this.value)" style="width:80px;padding:4px;font-size:11.5px;text-align:center;"></td>
             <td>
-              ${sugerido!=null?`<button class="btn bs bxs" onclick="invAplicarMinSugerido(${p.id})" title="Aplicar sugerido"><svg class="ic"><use href="#i-target"/></svg></button>`:''}
-              <button class="btn bd bxs" onclick="delInv(${p.id})" title="Eliminar"><svg class="ic"><use href="#i-x"/></svg></button>
+              ${sugerido!=null?`<button class="btn bs bxs" onclick="invAplicarMinSugerido(${p.id})" title="Aplicar sugerido"><svg class="ic" viewBox="0 0 24 24"><use href="#i-target"/></svg></button>`:''}
+              <button class="btn bd bxs" onclick="delInv(${p.id})" title="Eliminar"><svg class="ic" viewBox="0 0 24 24"><use href="#i-x"/></svg></button>
             </td>
           </tr>`;
         }).join('')}
@@ -20973,16 +21024,16 @@ function renderMiPerfil(){
           <div style="font-size:10.5px;color:var(--text3);margin-bottom:6px;">TOP PRODUCTOS HOY</div>
           ${topProd.map(([n,q])=>`<div class="sr" style="font-size:12.5px;"><span>${n}</span><span class="mono ag">${q}x</span></div>`).join('')}
         </div>`:''}
-        <button class="btn bs bsm bfull" onclick="go('pos')" style="margin-top:10px;"><svg class="ic"><use href="#i-cart"/></svg> Ir a Vender</button>
+        <button class="btn bs bsm bfull" onclick="go('pos')" style="margin-top:10px;"><svg class="ic" viewBox="0 0 24 24"><use href="#i-cart"/></svg> Ir a Vender</button>
       `;
     } else {
       // Empleada: solo accesos rápidos, sin montos
       const topProd=Object.entries(misVentasHoy.flatMap(v=>v.items).reduce((a,i)=>{a[i.nombre]=(a[i.nombre]||0)+i.qty;return a;},{})).sort((a,b)=>b[1]-a[1]).slice(0,5);
       $('mp-ventas-hoy').innerHTML=`
         <div class="ct">Accesos Rápidos</div>
-        <button class="btn bp bfull" onclick="go('pos')" style="margin:6px 0;padding:14px;font-size:16px;font-weight:700;"><svg class="ic"><use href="#i-cart"/></svg> Vender / POS</button>
-        <button class="btn bs bfull bsm" onclick="go('reloj')" style="margin-bottom:6px;"><svg class="ic"><use href="#i-clock"/></svg> Reloj Checador</button>
-        <button class="btn bs bfull bsm" onclick="go('inventario')" style="margin-bottom:6px;"><svg class="ic"><use href="#i-box"/></svg> Inventario</button>
+        <button class="btn bp bfull" onclick="go('pos')" style="margin:6px 0;padding:14px;font-size:16px;font-weight:700;"><svg class="ic" viewBox="0 0 24 24"><use href="#i-cart"/></svg> Vender / POS</button>
+        <button class="btn bs bfull bsm" onclick="go('reloj')" style="margin-bottom:6px;"><svg class="ic" viewBox="0 0 24 24"><use href="#i-clock"/></svg> Reloj Checador</button>
+        <button class="btn bs bfull bsm" onclick="go('inventario')" style="margin-bottom:6px;"><svg class="ic" viewBox="0 0 24 24"><use href="#i-box"/></svg> Inventario</button>
         ${topProd.length>0?`<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border);">
           <div style="font-size:10.5px;color:var(--text3);margin-bottom:6px;">PRODUCTOS QUE HE VENDIDO HOY</div>
           ${topProd.map(([n,q])=>`<div class="sr" style="font-size:12.5px;"><span>${n}</span><span class="mono ag">${q}x</span></div>`).join('')}
@@ -21828,7 +21879,7 @@ function renderCosteoModal(){
         <input type="number" step="0.001" value="${ing.qty||''}" placeholder="0" style="width:68px;padding:5px 7px;font-size:12.5px;" onchange="cstQty(${ix},this.value)">
         <input type="text" value="${ing.unit||''}" style="width:52px;padding:5px 7px;font-size:12.5px;" onchange="cstUnit(${ix},this.value)">
         <span class="mono ar" style="width:64px;font-size:12.5px;color:${sub!=null?'var(--text2)':'var(--text3)'};">${sub!=null?fmt(sub):'—'}</span>
-        <button class="btn bs bxs" onclick="cstQuitar(${ix})"><svg class="ic"><use href="#i-x"/></svg></button>
+        <button class="btn bs bxs" onclick="cstQuitar(${ix})"><svg class="ic" viewBox="0 0 24 24"><use href="#i-x"/></svg></button>
       </div>`;
     }).join('');
   const fc=foodCostProducto(CST_PROD), r=$('cst-resumen'); if(!r) return;
@@ -21922,7 +21973,7 @@ function renderRecetas(){
           <span style="font-size:11.5px;color:var(--text3);">${rec.ings.length} ingredientes ▼</span>
         </div>
         <div class="rec-body" id="rb-${p.id}">
-          <div class="ing-tags">${rec.ings.map(i=>`<div class="ing-tag">${i.nombre} <span style="color:var(--text3);">${i.qty||''} ${i.unit||''}</span><button onclick="delIng(${p.id},'${i.invId}')"><svg class="ic"><use href="#i-x"/></svg></button></div>`).join('')}${rec.ings.length===0?'<span style="color:var(--text3);font-size:11.5px;">Sin ingredientes</span>':''}</div>
+          <div class="ing-tags">${rec.ings.map(i=>`<div class="ing-tag">${i.nombre} <span style="color:var(--text3);">${i.qty||''} ${i.unit||''}</span><button onclick="delIng(${p.id},'${i.invId}')"><svg class="ic" viewBox="0 0 24 24"><use href="#i-x"/></svg></button></div>`).join('')}${rec.ings.length===0?'<span style="color:var(--text3);font-size:11.5px;">Sin ingredientes</span>':''}</div>
           <div style="display:flex;gap:7px;flex-wrap:wrap;align-items:flex-end;margin-top:8px;">
             <div><label style="font-size:10.5px;color:var(--text3);">Ingrediente</label><select id="si-${p.id}" style="width:auto;min-width:130px;padding:5px 8px;font-size:11.5px;"><option value="">-- Selecciona --</option>${D.inventario.map(i=>`<option value="${i.id}">${i.nombre}</option>`).join('')}</select></div>
             <div><label style="font-size:10.5px;color:var(--text3);">Qty</label><input id="qi-${p.id}" type="text" placeholder="1" style="width:50px;padding:5px 7px;font-size:11.5px;"></div>
@@ -22223,7 +22274,7 @@ function renderDashboard(){
     const cocinaProm=ordsDone.length?ordsDone.reduce((s,v)=>s+(v.prep.tsEntrega-(v.tsCobro||v.id)),0)/ordsDone.length/60000:null;
     const abiertas=typeof ordActivas==='function'?ordActivas().length:0;
     const chip=(icon,label,val,color,onclick)=>`<div ${onclick?`onclick="${onclick}"`:''} class="card" style="padding:12px 15px;display:flex;align-items:center;gap:11px;flex:1;min-width:140px;${onclick?'cursor:pointer;':''}">
-      <svg class="ic" style="width:19px;height:19px;color:${color};opacity:.9;"><use href="#i-${icon}"/></svg>
+      <svg class="ic" viewBox="0 0 24 24" style="width:19px;height:19px;color:${color};opacity:.9;"><use href="#i-${icon}"/></svg>
       <div><div style="font-size:12.5px;color:var(--text2);font-weight:500;letter-spacing:-.008em;">${label}</div>
       <div style="font-size:16px;font-weight:600;letter-spacing:-.018em;font-variant-numeric:tabular-nums;color:${color};">${val}</div></div></div>`;
     $('db-pulso').innerHTML=
@@ -22303,7 +22354,7 @@ function renderDashboard(){
     }catch(e){}
     $('db-live-widget').innerHTML=`<div class="live-card">
       <div class="live-badge" style="background:color-mix(in srgb,${tono} 13%,transparent);color:${tono};">
-        <svg class="ic"><use href="#i-${icono}"/></svg>
+        <svg class="ic" viewBox="0 0 24 24"><use href="#i-${icono}"/></svg>
       </div>
       <div style="flex:1;min-width:0;">
         <div class="live-label"><span class="live-dot" style="background:${tono};"></span>En vivo · ${horaTxt}</div>
@@ -23023,7 +23074,7 @@ function renderVentasPorDia(){
   cont.innerHTML=`${barras}
     <div class="div"></div>
     <div style="background:var(--gold-bg);border:1px solid var(--orange);border-radius:var(--rsm);padding:11px 12px;margin-top:4px;">
-      <div style="font-size:13.5px;font-weight:800;color:var(--orange);margin-bottom:4px;"><svg class="ic"><use href="#i-bolt"/></svg> Mete la promoción el ${r.flojo.nombre==='Mié'?'miércoles':{Lun:'lunes',Mar:'martes',Jue:'jueves',Vie:'viernes'}[r.flojo.nombre]}</div>
+      <div style="font-size:13.5px;font-weight:800;color:var(--orange);margin-bottom:4px;"><svg class="ic" viewBox="0 0 24 24"><use href="#i-bolt"/></svg> Mete la promoción el ${r.flojo.nombre==='Mié'?'miércoles':{Lun:'lunes',Mar:'martes',Jue:'jueves',Vie:'viernes'}[r.flojo.nombre]}</div>
       <div style="font-size:12.5px;color:var(--text);line-height:1.6;">
         Vende <b>${fmt(r.flojo.prom)}</b> en promedio: <b class="ar">${fmt(r.brecha)} menos</b> que el promedio de la semana (${fmt(r.promSemana)}), un <b>${r.brechaPct}%</b> abajo.
         Tu día fuerte es el <b>${r.fuerte.nombre}</b> con ${fmt(r.fuerte.prom)}.<br>
@@ -23508,14 +23559,14 @@ function vzFc(vs){ const cc=vs.filter(v=>v.foodCostCompleto&&v.foodCost!=null), 
   return vc>0?Math.round(cc.reduce((s,v)=>s+v.foodCost,0)/vc*100):null; }
 function vzDetVentas(tit,vs){
   const venta=vzTot(vs), tk=vs.length, fc=vzFc(vs);
-  return `<div class="vz-det-h"><b>${esc(tit)}</b><button class="btn bs bxs" onclick="vzSel(null)" aria-label="Cerrar"><svg class="ic"><use href="#i-x"/></svg></button></div>
+  return `<div class="vz-det-h"><b>${esc(tit)}</b><button class="btn bs bxs" onclick="vzSel(null)" aria-label="Cerrar"><svg class="ic" viewBox="0 0 24 24"><use href="#i-x"/></svg></button></div>
     <div class="vz-det-g">${vzMini('Venta',fmt0(venta))}${vzMini('Tickets',tk)}${vzMini('Ticket promedio',tk?fmt0(venta/tk):'—')}${vzMini('Food cost',fc!=null?fc+'%':'—',fc!=null&&fc>35?'var(--red)':'')}</div>
     ${vzLineasVentas(vs)}`;
 }
 function vzDetMes(p){
   let f=null; try{ f=resumenMes(p.mes); }catch(e){}
   const vs=D.ventas.filter(v=>!v.anulada&&v.fecha&&v.fecha.startsWith(p.mes));
-  return `<div class="vz-det-h"><b>${esc(p.titulo)}${p.enCurso?' · en curso':''}</b><button class="btn bs bxs" onclick="vzSel(null)" aria-label="Cerrar"><svg class="ic"><use href="#i-x"/></svg></button></div>
+  return `<div class="vz-det-h"><b>${esc(p.titulo)}${p.enCurso?' · en curso':''}</b><button class="btn bs bxs" onclick="vzSel(null)" aria-label="Cerrar"><svg class="ic" viewBox="0 0 24 24"><use href="#i-x"/></svg></button></div>
     <div class="vz-det-g">${vzMini('Venta',fmt0(p.val))}${vzMini('Tickets',p.tk.toLocaleString('es-MX'))}${vzMini('Ticket promedio',fmt0(p.tk?p.val/p.tk:0))}
       ${f&&f.util!=null?vzMini('Utilidad',`${fmt0(f.util)}${f.margen!=null?` <small>${f.margen}%</small>`:''}`,f.util>=0?'var(--teal)':'var(--red)'):vzMini('Food cost',f&&f.fc!=null?f.fc+'%':'—')}</div>
     <div class="vz-det-l">${f?`${f.diasV} días con venta · ${fmt0(f.diasV?p.val/f.diasV:0)} por día`:''}${f&&f.fc!=null?` · food cost <b>${f.fc}%</b>${f.cob<90?` (costeado ${f.cob}%)`:''}`:' · sin costeo (todavía no había recetas)'}</div>
@@ -23577,7 +23628,7 @@ function metaAvance(){
 function vzMetaHtml(R){
   if(SESSION?.tipo!=='admin'||!['hoy','semana','mes'].includes(R.p)) return '';
   const cm=curM(), mesL=MESES_LARGO[+cm.slice(5)-1], A=metaAvance();
-  if(!A) return `<button class="vz-meta-btn" onclick="vzMeta()"><svg class="ic"><use href="#i-target"/></svg> Ponle una meta a ${mesL}</button>`;
+  if(!A) return `<button class="vz-meta-btn" onclick="vzMeta()"><svg class="ic" viewBox="0 0 24 24"><use href="#i-target"/></svg> Ponle una meta a ${mesL}</button>`;
   const falta=r2(Math.max(0,A.M.v-A.total));
   const estado=A.total>=A.M.v?`<span class="vz-pill up">meta cumplida</span> llevas ${fmt0(A.total-A.M.v)} de más`
     :A.proy>=A.M.v?`<span class="vz-pill up">▲ vas en camino</span> a este ritmo cierras en ${fmt0(A.proy)}`
@@ -23911,9 +23962,9 @@ function renderDividir(soloResumen){
           <input type="number" value="${p.monto}" step="0.01" inputmode="decimal"
             onchange="divSetMonto(${i},this.value)"
             style="flex:1;padding:7px 9px;font-family:var(--ui);font-variant-numeric:tabular-nums;font-size:16px;text-align:right;background:var(--surface);border:1px solid var(--border);border-radius:6px;color:var(--text);">
-          <button class="btn ${p.metodo==='efectivo'?'bp':'bs'} bsm" onclick="divSetMetodo(${i},'efectivo')"><svg class="ic"><use href="#i-cash"/></svg> </button>
-          <button class="btn ${p.metodo==='tarjeta'?'bp':'bs'} bsm" onclick="divSetMetodo(${i},'tarjeta')"><svg class="ic"><use href="#i-card"/></svg> </button>
-          ${DIV.length>1?`<button class="btn bd bxs" onclick="divQuitarParte(${i})" title="Quitar"><svg class="ic"><use href="#i-x"/></svg></button>`:''}
+          <button class="btn ${p.metodo==='efectivo'?'bp':'bs'} bsm" onclick="divSetMetodo(${i},'efectivo')"><svg class="ic" viewBox="0 0 24 24"><use href="#i-cash"/></svg> </button>
+          <button class="btn ${p.metodo==='tarjeta'?'bp':'bs'} bsm" onclick="divSetMetodo(${i},'tarjeta')"><svg class="ic" viewBox="0 0 24 24"><use href="#i-card"/></svg> </button>
+          ${DIV.length>1?`<button class="btn bd bxs" onclick="divQuitarParte(${i})" title="Quitar"><svg class="ic" viewBox="0 0 24 24"><use href="#i-x"/></svg></button>`:''}
         </div>
       </div>`).join('');
   }
@@ -24232,7 +24283,7 @@ window.mostrarQRMenu=()=>{
   cont.style.display='block';
   cont.innerHTML='<div id="mv-qr" style="display:inline-block;padding:14px;background:#fff;border-radius:12px;"></div>'+
     `<div style="font-size:11px;color:var(--text2);margin-top:7px;word-break:break-all;">${url}</div>`+
-    '<button class="btn bs bsm" style="margin-top:8px;" onclick="imprimirQRMenu()"><svg class="ic"><use href="#i-printer"/></svg> Imprimir cartel</button>';
+    '<button class="btn bs bsm" style="margin-top:8px;" onclick="imprimirQRMenu()"><svg class="ic" viewBox="0 0 24 24"><use href="#i-printer"/></svg> Imprimir cartel</button>';
   try{ new QRCode(document.getElementById('mv-qr'),{text:url,width:190,height:190,correctLevel:QRCode.CorrectLevel.M}); }
   catch(e){ cont.innerHTML='<div style="font-size:12px;">Abre esta dirección: <b>'+url+'</b></div>'; }
 };
@@ -24362,7 +24413,7 @@ function renderCierreSemana(){
   el.innerHTML=`<div class="card" style="margin-bottom:10px;">
     <div class="sh"><span class="ct" style="margin-bottom:0;">Cierre de la semana del ${fmtFecha(S.lunes)} al ${fmtFecha(S.viernes)}</span>
       <div style="display:flex;gap:6px;flex-wrap:wrap;">
-        <button class="btn bd bsm" onclick="cierreSemanaPDF()"><svg class="ic"><use href="#i-download"/></svg> PDF</button>
+        <button class="btn bd bsm" onclick="cierreSemanaPDF()"><svg class="ic" viewBox="0 0 24 24"><use href="#i-download"/></svg> PDF</button>
         <button class="btn bs bsm" onclick="cierreSemanaWA()">WhatsApp</button></div></div>
     <p style="font-size:11.5px;color:var(--text3);margin:4px 0 0;">Todo lo de la semana en una página. Los mismos números del Panel, del Cuadre y de los costos fijos. El lunes te llega un aviso cuando está listo.</p></div>
   <div class="g2" style="gap:10px;">${sec.map(x=>`<div class="card"><div class="ct">${x.t}</div>
@@ -24667,7 +24718,7 @@ function renderConfig(){
       <div><div style="font-weight:700;font-size:13.5px;">${e.nombre} ${e.activo===false?'<span class="badge" style="background:var(--surface3);color:var(--text3);">Baja</span>':''}</div><div style="font-size:10.5px;color:var(--text3);">Base ${fmt(e.base)}/mes (${fmt(Math.round((e.base||0)/4))}/sem) · +${fmt(e.bonoCierre)}/cierre · ${e.tipo==='fijo'?e.cierresFijos+' fijos':'variable'}</div></div>
     </div>
     <div style="display:flex;gap:5px;">
-      <button class="btn bs bsm" onclick="editEmpleado(${e.id})"><svg class="ic"><use href="#i-edit"/></svg> Editar</button>
+      <button class="btn bs bsm" onclick="editEmpleado(${e.id})"><svg class="ic" viewBox="0 0 24 24"><use href="#i-edit"/></svg> Editar</button>
       <button class="btn ${e.activo===false?'bp':'bs'} bsm" onclick="toggleEmpActivo(${e.id})">${e.activo===false?'Reactivar':'Dar de baja'}</button>
     </div></div>`).join('');
   if(!$('prod-list')) return;
@@ -24677,7 +24728,7 @@ function renderConfig(){
       <td><span class="badge xb">${catPOS[p.cat]||p.cat}</span></td>
       <td class="mono ag">${fmt(p.precio)}</td>
       <td>${p.activo?'<span class="badge xg">Activo</span>':'<span class="badge xr">Oculto</span>'}</td>
-      <td style="display:flex;gap:4px;"><button class="btn bs bxs" onclick="editProd(${p.id})"><svg class="ic"><use href="#i-edit"/></svg></button><button class="btn ${p.activo?'bd':'bp'} bxs" onclick="toggleProd(${p.id})">${p.activo?'Ocultar':'Activar'}</button></td></tr>`).join('')+`</tbody></table></div>`;
+      <td style="display:flex;gap:4px;"><button class="btn bs bxs" onclick="editProd(${p.id})"><svg class="ic" viewBox="0 0 24 24"><use href="#i-edit"/></svg></button><button class="btn ${p.activo?'bd':'bp'} bxs" onclick="toggleProd(${p.id})">${p.activo?'Ocultar':'Activar'}</button></td></tr>`).join('')+`</tbody></table></div>`;
 }
 window.showAddProd=()=>{$('addprod-form').style.display=$('addprod-form').style.display==='none'?'block':'none';};
 window.saveProd=async()=>{
@@ -24987,7 +25038,7 @@ function renderAjustes(){
         <td>${margenHTML}</td>
         <td>${p.activo?'<span class="badge xg">Activo</span>':'<span class="badge xr">Oculto</span>'}</td>
         <td style="display:flex;gap:3px;">
-          <button class="btn bs bxs" onclick="editAjProd(${p.id})"><svg class="ic"><use href="#i-edit"/></svg></button>
+          <button class="btn bs bxs" onclick="editAjProd(${p.id})"><svg class="ic" viewBox="0 0 24 24"><use href="#i-edit"/></svg></button>
           <button class="btn ${p.activo?'bd':'bp'} bxs" onclick="toggleAjProd(${p.id})">${p.activo?'Ocultar':'Activar'}</button>
         </td></tr>`;
     }).join('')+
@@ -25009,9 +25060,9 @@ function renderAjustes(){
       <td class="mono">${x.precio?fmt(x.precio):'—'}</td>
       <td>${b?'<span class="badge xy">Bajo</span>':'<span class="badge xg">OK</span>'}</td>
       <td style="display:flex;gap:3px;">
-        <button class="btn bs bxs" onclick="editAjInv(${x.id})"><svg class="ic"><use href="#i-edit"/></svg></button>
+        <button class="btn bs bxs" onclick="editAjInv(${x.id})"><svg class="ic" viewBox="0 0 24 24"><use href="#i-edit"/></svg></button>
         <button class="btn bor bxs" onclick="ajustarStock(${x.id})">+/-</button>
-        <button class="btn bd bxs" onclick="delInv(${x.id})"><svg class="ic"><use href="#i-x"/></svg></button>
+        <button class="btn bd bxs" onclick="delInv(${x.id})"><svg class="ic" viewBox="0 0 24 24"><use href="#i-x"/></svg></button>
       </td></tr>`;}).join('')+
     '</tbody></table></div>';
 
@@ -25023,7 +25074,7 @@ function renderAjustes(){
         <div style="font-weight:700;">${e.nombre} <span class="badge ${e.tipo==='fijo'?'xg':'xb'}">${e.tipo}</span> ${e.activo===false?'<span class="badge" style="background:var(--surface3);color:var(--text3);">Baja'+(e.baja?' '+e.baja:'')+'</span>':''}</div>
         <div style="font-size:10.5px;color:var(--text3);">Base: ${fmt(e.base)}/mes (${fmt(Math.round((e.base||0)/4))}/sem) · Bono cierre: ${fmt(e.bonoCierre)} · ${e.tipo==='fijo'?e.cierresFijos+' fijos/mes':'Variable'}</div>
       </div>
-      <button class="btn bs bsm" onclick="editEmpleado(${e.id})"><svg class="ic"><use href="#i-edit"/></svg> Editar</button>
+      <button class="btn bs bsm" onclick="editEmpleado(${e.id})"><svg class="ic" viewBox="0 0 24 24"><use href="#i-edit"/></svg> Editar</button>
       <button class="btn ${e.activo===false?'bp':'bs'} bsm" onclick="toggleEmpActivo(${e.id})">${e.activo===false?'Reactivar':'Dar de baja'}</button>
     </div>`).join('');
 
@@ -25349,8 +25400,8 @@ function notifPush(titulo, body, opts={}){
   try{
     const n=new Notification(titulo,{
       body,
-      icon:opts.icon||"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'><rect width='192' height='192' rx='32' fill='%232e7d32'/><text x='96' y='130' font-size='110' text-anchor='middle' fill='white'></text></svg>",
-      badge:"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96'><rect width='96' height='96' rx='12' fill='%232e7d32'/><text x='48' y='65' font-size='50' text-anchor='middle' fill='white'></text></svg>",
+      icon:opts.icon||"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'><rect width='192' height='192' rx='32' fill='%232e7d32'/><text x='96' y='130' font-size='110' text-anchor='middle' fill='white'>🌿</text></svg>",
+      badge:"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96'><rect width='96' height='96' rx='12' fill='%232e7d32'/><text x='48' y='65' font-size='50' text-anchor='middle' fill='white'>🌿</text></svg>",
       tag:opts.tag||'huerto-'+Date.now(),
       requireInteraction:opts.requireInteraction||false,
       vibrate:opts.vibrate||[200,100,200]
@@ -25491,7 +25542,7 @@ window.previewReporteWA=()=>{
   const msg=generarReporteWA();
   const html=`<div class="modal-bg" id="wa-preview-modal" style="display:flex;" onclick="if(event.target===this)this.remove()">
     <div class="modal" style="max-width:480px;">
-      <div class="modal-head"><span class="modal-title">Vista previa del reporte</span><button class="btn bs bxs" onclick="document.getElementById('wa-preview-modal').remove()"><svg class="ic"><use href="#i-x"/></svg></button></div>
+      <div class="modal-head"><span class="modal-title">Vista previa del reporte</span><button class="btn bs bxs" onclick="document.getElementById('wa-preview-modal').remove()"><svg class="ic" viewBox="0 0 24 24"><use href="#i-x"/></svg></button></div>
       <div style="background:#dcf8c6;border-radius:10px;padding:14px;font-family:var(--ui);font-variant-numeric:tabular-nums;font-size:12.5px;line-height:1.6;white-space:pre-wrap;max-height:60vh;overflow-y:auto;">${msg.replace(/\*([^*]+)\*/g,'<strong>$1</strong>')}</div>
       <div style="display:flex;gap:8px;margin-top:12px;">
         <button class="btn bs bfull" onclick="document.getElementById('wa-preview-modal').remove()">Cerrar</button>
