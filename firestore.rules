@@ -2,7 +2,11 @@ rules_version = '2';
 // ══════════════════════════════════════════════════════════════
 // EL HUERTO — Reglas Firestore v3 (identidad por persona)
 //
-// PUBLICADAS el 10-nov-2026. v3.1 (28-nov): la configuración del negocio
+// PUBLICADAS el 10-nov-2026. v3.2 (28-nov): el personal solo cambia lo que
+// usa para vender, contar y cerrar (ventas sin tocar el dinero, existencias
+// sin tocar precios); borrar y editar recetas/productos es del dueño o la
+// gerente. Probado con el emulador entrando como cajera.
+// v3.1 (28-nov): la configuración del negocio
 // (sistema/config) solo la cambian el dueño y la gerente; la marca
 // (sistema/marca), solo el dueño.
 //
@@ -45,6 +49,9 @@ service cloud.firestore {
     function esAdmin()  { return rol() == 'admin'; }
     function esStaff()  { return rol() == 'admin' || rol() == 'gerente' || rol() == 'empleado'; }
     function esAdminOGerente() { return rol() == 'admin' || rol() == 'gerente'; }
+    function esJefe() { return esAdminOGerente(); }
+    // Campos que cambian en una escritura (solo para update)
+    function cambia() { return request.resource.data.diff(resource.data).affectedKeys(); }
 
     // ── Lo único que necesita ver un cliente desde su celular ──
     // Menú QR y tarjeta de sellos entran anónimos: ven el catálogo y
@@ -56,7 +63,8 @@ service cloud.firestore {
     // La tarjeta de sellos se actualiza sola en el celular del cliente
     match /lealtad/{id} {
       allow read:  if request.auth != null;
-      allow write: if esStaff();
+      allow create, update: if esStaff();
+      allow delete: if esJefe();
     }
     // El cliente CREA su pre-pedido; solo el personal lo lee y lo mueve
     match /prepedidos/{id} {
@@ -73,6 +81,31 @@ service cloud.firestore {
         && (!(id in ['avisos', 'marca']) || esAdmin())
         && (id != 'config' || esAdminOGerente());
     }
+
+    // ── v3.2: lo que el personal toca al vender, contar y cerrar ──
+    // Ventas: la cajera las crea al cobrar y mueve la orden (estado, nota,
+    // preparación), pero no puede cambiar el dinero de una venta ya hecha
+    // ni anularla (anular es desde Historial, pantalla del dueño).
+    match /ventas/{id} {
+      allow read, create: if esStaff();
+      allow update: if esJefe() || (esStaff() && !cambia().hasAny([
+        'total','items','pagos','metodo','fecha','hora','foodCost','foodCostCompleto','descuento','subtotal',
+        'efectivo','tarjeta','propina','anulada','anuladaMotivo','anuladaPor','anuladaPorNombre','anuladaTs','mpOrden','mpPago']));
+      allow delete: if esAdmin();
+    }
+    // Inventario: al vender, contar o registrar merma cambia la existencia;
+    // el precio, la unidad y la ficha del insumo son del dueño o la gerente.
+    match /inventario/{id} {
+      allow read: if esStaff();
+      allow create, delete: if esJefe();
+      allow update: if esJefe() || (esStaff() && !cambia().hasAny([
+        'precio','unit','unidadOf','nombre','cat','catOf','min','minManual','paquete','vidaUtil','noComprar','noContar','proveedor','prov']));
+    }
+    // Catálogo y administración: el personal solo los lee
+    match /recetas/{id}     { allow read: if esStaff(); allow write: if esJefe(); }
+    match /subs/{id}        { allow read, write: if esJefe(); }
+    match /pedidos/{id}     { allow read, write: if esJefe(); }
+    match /ticketsFotos/{id} { allow read, write: if esJefe(); }
 
     // ── Solo el dueño ──
     match /nomPagos/{id}  { allow read, write: if esAdmin(); }
@@ -119,11 +152,17 @@ service cloud.firestore {
     // unión permisiva volvería a conceder lo que arriba se restringió.
     match /{col}/{docId} {
       allow read: if esStaff()
-        && !(col in ['nomPagos','gastos','usuarios','auditLog','fondoAhorro','sueldos','cortes','extras','kpiCaptura','provDir','ordenesCompra']);
+        && !(col in ['nomPagos','gastos','usuarios','auditLog','fondoAhorro','sueldos','cortes','extras','kpiCaptura','provDir','ordenesCompra',
+                     'subs','pedidos','ticketsFotos']);
       // 'sistema' tiene su propia regla de escritura (config, marca, avisos):
       // sin excluirla aquí, el comodín le volvía a dar permiso a cualquiera del personal.
-      allow write: if esStaff()
-        && !(col in ['nomPagos','gastos','usuarios','auditLog','fondoAhorro','sueldos','cortes','extras','kpiCaptura','provDir','ordenesCompra','empleados','productos','sistema']);
+      // v3.2: el personal crea y actualiza; borrar es solo del dueño o la gerente
+      allow create, update: if esStaff()
+        && !(col in ['nomPagos','gastos','usuarios','auditLog','fondoAhorro','sueldos','cortes','extras','kpiCaptura','provDir','ordenesCompra','empleados','productos','sistema',
+                     'ventas','inventario','recetas','subs','pedidos','ticketsFotos','prepedidos']);
+      allow delete: if esJefe()
+        && !(col in ['nomPagos','gastos','usuarios','auditLog','fondoAhorro','sueldos','cortes','extras','kpiCaptura','provDir','ordenesCompra','empleados','productos','sistema',
+                     'ventas','inventario','recetas','subs','pedidos','ticketsFotos','prepedidos']);
     }
   }
 }

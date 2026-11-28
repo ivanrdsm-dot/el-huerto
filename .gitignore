@@ -8,3 +8,7 @@ pagina-huerto/products-originales/
 .mp-integrate-progress.md
 .vercel
 node_modules/
+
+# Ambiente de pruebas: copia de datos reales (clientes, sueldos) y cuentas de prueba
+pruebas/datos/
+pruebas/cuentas.local.json

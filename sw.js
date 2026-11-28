@@ -1,5 +1,5 @@
 // Service Worker — El Huerto v13.1
-const CACHE_NAME = 'el-huerto-v16.06'; // Encabezados iguales y el Inicio con jerarquía
+const CACHE_NAME = 'el-huerto-v16.07'; // Ambiente de pruebas (emulador en localhost:5055) y vida útil solo con compras recientes
 const ASSETS = [
   '/',
   '/index.html',
