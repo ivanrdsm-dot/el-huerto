@@ -14262,7 +14262,7 @@ window.reprintTicket=id=>{const v=D.ventas.find(x=>x.id===id);if(v)printTicket(v
 const ORD_EST={
   cobrada:{icon:'',label:'Cobrada',next:'preparando',btn:'Preparar'},
   preparando:{icon:'',label:'En preparación',next:'lista',btn:'Lista'},
-  lista:{icon:'Sí',label:'Lista para entregar',next:null,btn:null},
+  lista:{icon:'',label:'Lista para entregar',next:null,btn:null},
   entregada:{icon:'',label:'Entregada'}
 };
 let ordFiltro='activas', ordQ='', ordCajero='';
@@ -25594,13 +25594,32 @@ if('serviceWorker' in navigator){
       reg.addEventListener('updatefound',()=>{
         const sw=reg.installing;
         sw.addEventListener('statechange',()=>{
-          if(sw.state==='installed' && navigator.serviceWorker.controller){
-            toast('Nueva versión disponible. Recarga para aplicar.',6000);
-          }
+          if(sw.state==='installed' && navigator.serviceWorker.controller) avisarVersionNueva();
         });
       });
+      // v16.11: la caja se queda abierta todo el día y nunca se enteraba de
+      // una versión nueva (Iván no veía el carrusel de órdenes). Se revisa
+      // cada 10 minutos y al volver a la pestaña.
+      setInterval(()=>{ reg.update().catch(()=>{}); },10*60*1000);
+      document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') reg.update().catch(()=>{}); });
     }).catch(e=>console.warn('SW falló:',e));
   });
+}
+
+// Franja de versión nueva: no recarga sola (podría haber una venta a medias);
+// un toque y listo. Si no hay nada en la orden ni ventana abierta, recarga
+// sola a los 5 minutos.
+function avisarVersionNueva(){
+  if(document.getElementById('version-nueva')) return;
+  const b=document.createElement('div'); b.id='version-nueva';
+  b.style.cssText='position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:9000;display:flex;align-items:center;gap:10px;background:var(--surface);color:var(--text);box-shadow:var(--sh2);border-left:4px solid var(--accent);border-radius:12px;padding:8px 10px 8px 14px;font-size:13.5px;font-weight:600;max-width:calc(100% - 24px);';
+  b.innerHTML='<span>Hay una versión nueva del sistema</span><button class="btn bp bsm" onclick="location.reload()">Actualizar</button>';
+  document.body.appendChild(b);
+  setTimeout(()=>{ try{
+    const ordenVacia=!(typeof order!=='undefined'&&order&&order.length);
+    const sinVentanas=![...document.querySelectorAll('.modal-bg')].some(m=>getComputedStyle(m).display!=='none');
+    if(ordenVacia&&sinVentanas) location.reload();
+  }catch(e){} },5*60*1000);
 }
 
 // Atajos de URL (?go=pos, ?go=reloj, etc.) — para shortcuts del manifest

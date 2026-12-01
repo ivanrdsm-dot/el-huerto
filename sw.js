@@ -1,5 +1,5 @@
 // Service Worker — El Huerto v13.1
-const CACHE_NAME = 'el-huerto-v16.10'; // Órdenes en Ventas: carrusel en vivo con detalle, Terminada y Abrir de nuevo
+const CACHE_NAME = 'el-huerto-v16.11'; // Aviso de versión nueva aunque la app quede abierta todo el día
 const ASSETS = [
   '/',
   '/index.html',
