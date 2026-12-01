@@ -587,6 +587,31 @@ body.modo-pantalla nav,body.modo-pantalla .mnav,body.modo-pantalla #lock-screen,
 .oi-prep{font-size:10.5px;color:var(--accent);margin-top:1px;line-height:1.3;}
 /* Strip de órdenes vivas dentro del POS */
 .pos-ord-strip{display:flex;gap:7px;overflow-x:auto;padding:2px 0 5px;margin-top:8px;scrollbar-width:none;}
+/* v16.10: carrusel de órdenes en Ventas */
+.poc-wrap{margin-bottom:10px;}
+.poc-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 2px 6px;}
+.poc-head b{font-size:13.5px;}
+.poc-head a{font-size:12.5px;color:var(--accent);font-weight:600;cursor:pointer;text-decoration:none;}
+.poc-row{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;padding:2px 2px 8px;scrollbar-width:none;}
+.poc-row::-webkit-scrollbar{display:none;}
+.poc{flex:0 0 182px;scroll-snap-align:start;display:flex;flex-direction:column;gap:5px;background:var(--surface);border-radius:14px;box-shadow:var(--sh1);
+  border-left:4px solid var(--accent);padding:10px 11px;cursor:pointer;min-width:0;transition:transform .12s var(--ease);}
+.poc:active{transform:scale(.97);}
+.poc.o-warn{border-left-color:var(--gold);}
+.poc.o-urgent{border-left-color:var(--red);}
+.poc.o-urgent .ord-timer{color:var(--red);}
+.poc.o-warn .ord-timer{color:var(--gold);}
+.poc-top{display:flex;justify-content:space-between;align-items:baseline;gap:6px;}
+.poc-folio{font-size:11.5px;color:var(--text3);font-weight:700;font-variant-numeric:tabular-nums;}
+.poc .ord-timer{font-size:16px;font-weight:700;font-variant-numeric:tabular-nums;}
+.poc-cli{font-size:16px;font-weight:700;line-height:1.15;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.poc-items{font-size:12.5px;color:var(--text2);line-height:1.35;min-height:34px;}
+.poc-items div{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.poc-mas{color:var(--text3);font-size:11.5px;}
+.poc-est{font-size:11.5px;color:var(--text3);}
+.poc .btn{margin-top:2px;}
+.poc.poc-fin{opacity:.62;border-left-color:var(--text3);}
+.poc.poc-fin .poc-cli{text-decoration:line-through;}
 .pos-ord-strip::-webkit-scrollbar{display:none;}
 .pos-oc{flex:0 0 auto;display:flex;align-items:center;gap:7px;background:var(--surface);border:1.5px solid var(--border);border-left:4px solid var(--accent);border-radius:10px;padding:7px 10px;cursor:pointer;transition:all .18s ease;}
 .pos-oc:active{transform:scale(.95);}
@@ -1603,6 +1628,10 @@ nav{padding-top:env(safe-area-inset-top);}
 <div id="page-pos" class="page active">
   <div class="pos-wrap">
     <div class="pos-left">
+      <!-- v16.10: órdenes abiertas en un carrusel arriba de Ventas, en vivo.
+           Tocar la tarjeta = detalle; "Terminada" = entregada (se puede abrir
+           de nuevo 15 min); "Ver tiempos" lleva a la pantalla de Órdenes. -->
+      <div id="pos-ord-strip" class="poc-wrap" style="display:none;"></div>
       <div class="card" style="padding:10px;">
         <!-- Selector de vendedor activo -->
         <div class="vsel-wrap" id="vendedor-activo-wrap">
@@ -1623,8 +1652,6 @@ nav{padding-top:env(safe-area-inset-top);}
         <div id="bt-pos-chip" onclick="btChipTap()" style="display:none;margin-top:8px;border-radius:var(--rsm);padding:8px 12px;font-size:12.5px;font-weight:700;cursor:pointer;align-items:center;gap:8px;transition:all .25s ease;"></div>
         <!-- Pre-pedidos del menú QR: el cliente ya aparto, falta cobrarle -->
         <div id="pos-prep-strip" style="display:none;flex-direction:column;gap:6px;margin-top:8px;"></div>
-        <!-- Órdenes vivas sin salir de Ventas: toca = avanza etapa, 📦 = entregada -->
-        <div id="pos-ord-strip" class="pos-ord-strip" style="display:none;"></div>
       </div>
       <div class="card" style="padding:10px;flex:1;">
         <div class="pos-grid" id="pgrid"></div>
@@ -14767,23 +14794,102 @@ window.descartarPrepedido=async id=>{
   logAudit('prepedido_descartado',{folio:p.folio,cliente:p.cliente});
   renderPrepedidos();
 };
+// ══ ÓRDENES EN VENTAS (v16.10 · 1-dic) ══════════════════════════
+// Iván: que las cajeras no tengan que ir de Ventas a Órdenes. Arriba de
+// Ventas, un carrusel en vivo con cada orden abierta: folio, cliente,
+// qué lleva y cuánto tiempo va. "Terminada" de un toque (sin confirmar:
+// la tarjeta se queda 15 min en gris con "Abrir de nuevo" por si fue un
+// error). Tocar la tarjeta abre el detalle. La pantalla de Órdenes queda
+// para ver tiempos y el historial.
+const POS_FIN_MIN=15;
+function posOrdItems(v,max=3){
+  const its=(v.items||[]), vis=its.slice(0,max);
+  return vis.map(i=>`<div>${i.qty||1}× ${esc(i.nombre||'')}</div>`).join('')
+    +(its.length>max?`<div class="poc-mas">+${its.length-max} más</div>`:'');
+}
+function posOrdCard(v,fin){
+  const ts=v.tsCobro||v.id, est=ORD_EST[v.prep.estado]||ORD_EST.cobrada;
+  const cli=(v.cliente||'').trim()||'Sin nombre';
+  if(fin){
+    const hace=Math.max(0,Math.round((Date.now()-(v.prep.tsEntrega||Date.now()))/60000));
+    return `<div class="poc poc-fin" data-oid="${v.id}" onclick="posOrdenDetalle(${v.id})">
+      <div class="poc-top"><span class="poc-folio">${esc(v.ticket||'')}</span><span class="poc-est">terminada${hace?` hace ${hace} min`:''}</span></div>
+      <div class="poc-cli">${esc(cli)}</div>
+      <div class="poc-items">${posOrdItems(v,2)}</div>
+      <button class="btn bs bsm bfull" onclick="event.stopPropagation();posAbrirOrden(${v.id})">Abrir de nuevo</button>
+    </div>`;
+  }
+  const min=(Date.now()-ts)/60000;
+  return `<div class="poc ${ordTiempoCls(min)}" data-oid="${v.id}" onclick="posOrdenDetalle(${v.id})">
+    <div class="poc-top"><span class="poc-folio">${esc(v.ticket||'')}</span><span class="ord-timer" data-tsc="${ts}">${fmtMinSec(Date.now()-ts)}</span></div>
+    <div class="poc-cli">${esc(cli)}</div>
+    <div class="poc-items">${posOrdItems(v)}</div>
+    <div class="poc-est">${est.label}</div>
+    <button class="btn bp bsm bfull" onclick="event.stopPropagation();posTerminarOrden(${v.id})">Terminada</button>
+  </div>`;
+}
 function renderPosOrdenes(){
   renderPrepedidos();
   const el=$('pos-ord-strip'); if(!el) return;
   const act=[...ordActivas()].sort((a,b)=>(a.tsCobro||a.id)-(b.tsCobro||b.id));
-  if(!act.length){el.style.display='none';el.innerHTML='';return;}
-  el.style.display='flex';
-  el.innerHTML=act.map(v=>{
-    const ts=v.tsCobro||v.id, min=(Date.now()-ts)/60000;
-    const est=ORD_EST[v.prep.estado]||ORD_EST.cobrada;
-    return `<div class="pos-oc ${ordTiempoCls(min)}" onclick="avanzarOrden(${v.id})" title="${v.items.map(i=>i.qty+'× '+i.nombre).join(' · ')} — toca para avanzar (${est.label})">
-      <span class="pos-oc-folio">${v.ticket}</span>
-      <span class="ord-timer" data-tsc="${ts}">${fmtMinSec(Date.now()-ts)}</span>
-      <span class="pos-oc-est">${est.icon}</span>
-      <button class="pos-oc-done" onclick="event.stopPropagation();entregarOrden(${v.id})" title="Orden entregada"><svg class="ic" viewBox="0 0 24 24"><use href="#i-box"/></svg> </button>
-    </div>`;
-  }).join('');
+  const lim=Date.now()-POS_FIN_MIN*60000;
+  const fin=D.ventas.filter(v=>v.prep&&!v.anulada&&v.prep.estado==='entregada'&&(v.prep.tsEntrega||0)>=lim)
+    .sort((a,b)=>(b.prep.tsEntrega||0)-(a.prep.tsEntrega||0));
+  if(!act.length&&!fin.length){ el.style.display='none'; el.innerHTML=''; return; }
+  // No redibujar mientras la cajera desliza: se conserva la posición
+  const fila=el.querySelector('.poc-row'), x=fila?fila.scrollLeft:0;
+  el.style.display='';
+  el.innerHTML=`<div class="poc-head"><b>${act.length?`Órdenes abiertas · ${act.length}`:'Sin órdenes abiertas'}</b><a onclick="go('ordenes')">Ver tiempos</a></div>
+    <div class="poc-row">${act.map(v=>posOrdCard(v,false)).join('')}${fin.map(v=>posOrdCard(v,true)).join('')}</div>`;
+  const nf=el.querySelector('.poc-row'); if(nf&&x) nf.scrollLeft=x;
 }
+window.posTerminarOrden=id=>entregarOrden(id,true);
+window.posAbrirOrden=async id=>{
+  const v=D.ventas.find(x=>x.id===id); if(!v||!v.prep) return;
+  if(v.prep.estado!=='entregada') return;
+  // La cajera corrige su propio error dentro de 15 min; después, solo el dueño
+  const reciente=(Date.now()-(v.prep.tsEntrega||0))<=POS_FIN_MIN*60000;
+  if(!reciente&&SESSION?.tipo!=='admin'){ toast('Solo el administrador puede reabrir una orden de hace más de 15 minutos',3200,'warn'); return; }
+  const antes=[...(v.prep.hist||[])].reverse().find(h=>h.e&&h.e!=='entregada')?.e||'preparando';
+  const prev={estado:v.prep.estado,tsEntrega:v.prep.tsEntrega};
+  v.prep.estado=antes; v.prep.tsEntrega=null;
+  v.prep.hist=[...(v.prep.hist||[]),{e:antes,ts:Date.now(),por:(SESSION?.nombre||'—')+' (abierta de nuevo)'}];
+  renderOrdenes();
+  const ok=await fsSet('ventas',v);
+  if(!ok){ v.prep.estado=prev.estado; v.prep.tsEntrega=prev.tsEntrega; v.prep.hist=v.prep.hist.slice(0,-1); renderOrdenes();
+    toast('Sin conexión: la orden NO se volvió a abrir. Reintenta.',4500,'error'); return; }
+  logAudit('orden_reabierta',{ticket:v.ticket,por:SESSION?.nombre||'—',desde:'ventas'});
+  toast(`${v.ticket} abierta de nuevo`,2400);
+  const m=document.getElementById('poc-det'); if(m) posOrdenDetalle(id);
+};
+window.posOrdenDetalle=id=>{
+  const v=D.ventas.find(x=>x.id===id); if(!v||!v.prep) return;
+  const fin=v.prep.estado==='entregada', ts=v.tsCobro||v.id;
+  const est=ORD_EST[v.prep.estado]||ORD_EST.cobrada;
+  let m=document.getElementById('poc-det');
+  if(!m){ m=document.createElement('div'); m.id='poc-det'; m.className='modal-bg';
+    m.addEventListener('click',e=>{ if(e.target===m) m.remove(); }); document.body.appendChild(m); }
+  m.style.display='flex';
+  m.innerHTML=`<div class="modal" style="max-width:460px;">
+    <div class="modal-head"><span class="modal-title">${esc(v.ticket||'')} · ${esc((v.cliente||'').trim()||'Sin nombre')}</span>
+      <button class="btn bs bxs" onclick="document.getElementById('poc-det').remove()" aria-label="Cerrar"><svg class="ic" viewBox="0 0 24 24"><use href="#i-x"/></svg></button></div>
+    <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px;">
+      <span style="font-size:12.5px;color:var(--text3);">${fin?'Terminada':est.label} · cobró ${esc(v.vendedorNombre||'—')} a las ${esc(v.hora||'')}</span>
+      ${fin?'':`<span class="ord-timer" data-tsc="${ts}" style="font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;">${fmtMinSec(Date.now()-ts)}</span>`}
+    </div>
+    ${(v.items||[]).map(i=>{ const l=prepLineas(i);
+      return `<div style="padding:8px 0;border-top:1px solid var(--border);">
+        <div style="font-size:16px;font-weight:700;">${i.qty||1}× ${esc(i.nombre||'')}</div>
+        ${l.length?`<div style="font-size:12.5px;color:var(--text2);margin-top:2px;">${l.map(esc).join(' · ')}</div>`:''}
+        ${i.nota?`<div style="font-size:12.5px;color:var(--gold);font-weight:600;margin-top:2px;">${esc(i.nota)}</div>`:''}
+      </div>`; }).join('')}
+    ${v.nota?`<div style="font-size:12.5px;color:var(--gold);font-weight:600;padding:8px 0;border-top:1px solid var(--border);">Nota: ${esc(v.nota)}</div>`:''}
+    <div style="display:flex;gap:8px;margin-top:12px;">
+      ${fin?`<button class="btn bp bfull" onclick="posAbrirOrden(${v.id})">Abrir de nuevo</button>`
+           :`<button class="btn bp bfull" onclick="document.getElementById('poc-det').remove();posTerminarOrden(${v.id})">Terminada</button>`}
+      <button class="btn bs" onclick="document.getElementById('poc-det').remove();go('ordenes')">Ver tiempos</button>
+    </div></div>`;
+};
 
 // ── Acciones (todas auditadas; doble entrega imposible) ──
 // UI OPTIMISTA + REVERSIÓN: la tarjeta responde al instante; si Firestore
@@ -14812,16 +14918,16 @@ window.avanzarOrden=id=>{
   const next=ORD_EST[v?.prep?.estado]?.next;
   if(next) setEstadoOrden(id,next);
 };
-window.entregarOrden=async id=>{
+window.entregarOrden=async(id,sinConfirmar)=>{
   const v=D.ventas.find(x=>x.id===id); if(!v||!v.prep) return;
   if(v.prep.estado==='entregada'){toast('Esta orden ya fue entregada',2400,'warn');return;}
-  if(!confirm(`¿Confirmas que la orden ${v.ticket} ya fue entregada al cliente?`)) return;
+  if(!sinConfirmar&&!confirm(`¿Confirmas que la orden ${v.ticket} ya fue entregada al cliente?`)) return;
   const prev={estado:v.prep.estado,tsEntrega:v.prep.tsEntrega};
   const ts=Date.now();
   v.prep.estado='entregada'; v.prep.tsEntrega=ts;
   v.prep.hist=[...(v.prep.hist||[]),{e:'entregada',ts,por:SESSION?.nombre||activeVend?.nombre||'—'}];
   // Animación de salida antes de re-dibujar
-  const card=document.querySelector(`.ord-card[data-oid="${id}"]`);
+  const card=document.querySelector(`.ord-card[data-oid="${id}"],.poc[data-oid="${id}"]`);
   if(card){card.classList.add('ord-exit');await new Promise(r=>setTimeout(r,260));}
   renderOrdenes();
   const ok=await fsSet('ventas',v);
@@ -14855,7 +14961,7 @@ setInterval(()=>{
     const ts=parseFloat(el.dataset.tsc);
     const ms=Date.now()-ts, min=ms/60000;
     el.textContent=fmtMinSec(ms);
-    const card=el.closest('.ord-card,.pos-oc');
+    const card=el.closest('.ord-card,.pos-oc,.poc');
     if(card){card.classList.remove('o-ok','o-warn','o-urgent');card.classList.add(ordTiempoCls(min));}
     // Aviso discreto al cruzar el umbral urgente (una vez por orden)
     const oid=card?.dataset.oid;

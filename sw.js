@@ -1,5 +1,5 @@
 // Service Worker — El Huerto v13.1
-const CACHE_NAME = 'el-huerto-v16.09'; // Existencias sin pisar precios, pruebas automáticas y arreglo del archivo de ventas
+const CACHE_NAME = 'el-huerto-v16.10'; // Órdenes en Ventas: carrusel en vivo con detalle, Terminada y Abrir de nuevo
 const ASSETS = [
   '/',
   '/index.html',

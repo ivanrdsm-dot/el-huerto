@@ -133,30 +133,49 @@ async function main() {
       b.click(); await pausa(1500); return 'ok';`);
     return r === 'ok';
   });
-  await paso('Registra merma de fresa (caducada)', async () => {
+  await paso('Ventas: la orden sale en el carrusel, se termina y se vuelve a abrir', async () => {
     const r = await js(`${AYUDA}
+      go('pos'); await pausa(1000);
+      const card=document.querySelector('.poc:not(.poc-fin)'); if(!card) return 'sin tarjeta';
+      const id=Number(card.dataset.oid);
+      btn('Terminada',card).click(); await pausa(1800);
+      const gris=!!document.querySelector('.poc.poc-fin[data-oid="'+id+'"]');
+      btn('Abrir de nuevo',document.querySelector('.poc.poc-fin[data-oid="'+id+'"]')).click(); await pausa(1800);
+      const otraVez=!!document.querySelector('.poc:not(.poc-fin)[data-oid="'+id+'"]');
+      return gris&&otraVez?'ok':'gris='+gris+' abierta='+otraVez;`);
+    return r === 'ok';
+  });
+  // Lo que se guardó se revisa en el emulador, no en el aviso de la pantalla
+  // (otro aviso puede llegar en el mismo segundo).
+  const cuenta = async col => (await fsq(col)).length;
+  await paso('Registra merma de fresa (caducada)', async () => {
+    const antes = await cuenta('kpiCaptura');
+    await js(`${AYUDA}
       abrirMermaModal(); await pausa(500);
       const sel=document.getElementById('merma-insumo'); sel.value=[...sel.options].find(o=>/^Fresa/i.test(o.text))?.value; sel.onchange&&sel.onchange();
       document.getElementById('merma-qty').value='50'; document.getElementById('merma-motivo').value='caducado';
-      await guardarMerma(); await pausa(1500); return document.getElementById('toast').textContent;`);
-    return /Merma registrada/.test(r || '');
+      await guardarMerma(); await pausa(1500);`);
+    return (await cuenta('kpiCaptura')) === antes + 1;
   });
-  await paso('Captura un conteo', async () => {
+  await paso('Captura un conteo (de algo que no sea el jamón)', async () => {
+    const antes = await cuenta('invDiario');
+    const jamonId = Number(String(jamon.name).split('/').pop());
     const r = await js(`${AYUDA}
       go('inventario'); await pausa(1500);
-      const inp=[...document.querySelectorAll('#inv-content input')].find(i=>vis(i)&&/invGuardarCantidad/.test(i.getAttribute('onchange')||''));
+      const inp=[...document.querySelectorAll('#inv-content input')].find(i=>{ const m=(i.getAttribute('onchange')||'').match(/invGuardarCantidad\\((\\d+)/);
+        return vis(i)&&m&&Number(m[1])!==${jamonId}; });
       if(!inp) return 'sin campo'; poner(inp,'7','change'); await pausa(2500); return 'ok';`);
-    return r === 'ok';
+    return r === 'ok' && (await cuenta('invDiario')) === antes + 1;
   });
   await paso('Registra una salida de efectivo ($100)', async () => {
-    const r = await js(`${AYUDA}
+    const antes = await cuenta('retiros');
+    await js(`${AYUDA}
       go('cierre'); await pausa(1200);
       const mv=[...document.querySelectorAll('#page-cierre input')].filter(e=>vis(e)&&(e.getAttribute('oninput')||'').includes('movSuma'));
       poner(mv[3],'1');
-      const para=[...document.querySelectorAll('#page-cierre input, #page-cierre textarea')].find(e=>vis(e)&&/para|motivo|concepto/i.test((e.id||'')+(e.placeholder||'')));
-      if(para) poner(para,'Hielo (prueba)');
-      btn('Registrar salida').click(); await pausa(2500); return document.getElementById('toast').textContent;`);
-    return /Salida de \$100/.test(r || '');
+      poner(document.getElementById('mov-sal-motivo'),'Hielo (prueba)');
+      btn('Registrar salida').click(); await pausa(2500);`);
+    return (await cuenta('retiros')) === antes + 1;
   });
   await paso('Sale el recordatorio de cierre', async () => { await js(`go('pos');`); await pausa(800); return esperar(`document.getElementById('recordar-cierre')`, 5000); });
   await paso('Al cerrar sesión sin cierre, pregunta', async () => {
