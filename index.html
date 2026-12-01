@@ -3724,11 +3724,34 @@ const GERENTES_CON_HISTORIA=[2006];   // Vale: sus KPIs sí ocupan la historia
 const sesionDePersonal=()=>typeof AUTH_PERFIL?.quien==='number'&&!GERENTES_CON_HISTORIA.includes(AUTH_PERFIL.quien);
 // 11-nov: abrir la app como dueño bajaba 25,800 documentos (12 mil de
 // conteos y 6 mil de bitácora que nadie mira enteros). El dueño baja
-// 100 días de conteos (el reporte de "3 meses" usa la merma de esos días)
-// y 21 días de bitácora (se ven 60
-// renglones). Las ventas se bajan completas: los reportes las ocupan.
-const VENTANA_DUENO={invDiario:100};
-const BITACORA_DIAS=21;
+// 100 días de conteos y 21 de bitácora. Las ventas van por el archivo.
+// v16.12 (1-dic): con el aviso de versión nueva la app se recarga sola,
+// y cada apertura del dueño leía ~11,600 documentos (8,900 eran conteos).
+// Ahora baja 42 días de conteos: alcanza para Control (35), el surtido
+// (24) y el cuadre de la semana pasada (34). Lo que va más atrás —el
+// cuadre de 4 semanas y los KPIs de 3 meses— se pide UNA vez cuando se
+// abre esa vista (conteosDesde). La bitácora baja 14 días (se ven 60
+// renglones) y su corte va a la medianoche: una consulta que cambia cada
+// milisegundo no reaprovecha la memoria del aparato y se cobra completa.
+const VENTANA_DUENO={invDiario:42};
+const BITACORA_DIAS=14;
+let CONTEOS_DESDE=null, CONTEOS_VIEJOS=[], _cargandoConteos=null;
+// ¿D.invDiario ya trae los conteos desde `fecha`? Si no, los pide (una
+// sola lectura de ese tramo, no un oyente) y repinta al llegar.
+function conteosDesde(fecha){
+  if(!CONTEOS_DESDE||!fecha||fecha>=CONTEOS_DESDE) return true;
+  if(!_cargandoConteos){
+    const hasta=CONTEOS_DESDE;
+    _cargandoConteos=getDocsFromServer(query(colRef('invDiario'),where('fecha','>=',fecha),where('fecha','<',hasta)))
+      .then(sn=>{ const viejos=sn.docs.map(d=>d.data());
+        CONTEOS_VIEJOS=viejos.concat(CONTEOS_VIEJOS); D.invDiario=D.invDiario.concat(viejos);
+        CONTEOS_DESDE=fecha; _conteosVer++; })
+      .catch(e=>console.warn('conteos anteriores:',e?.code||e))
+      .finally(()=>{ _cargandoConteos=null; scheduleRender(); });
+  }
+  return false;
+}
+const conteosCargando=()=>!!_cargandoConteos;
 // ══ ARCHIVO DE VENTAS (v15.95 · 12-nov) ═════════════════════
 // El dueño bajaba TODAS las ventas cada vez que abría la app: 6,400
 // documentos, y 1,300 más cada mes. Las ventas de los meses cerrados ya
@@ -3934,10 +3957,12 @@ function escucharMetas(){
 }
 function refEscucha(col){
   if(col==='ventas'&&usaArchivo()){ ARCH_DESDE=ventasDesde(); return query(colRef(col),where('fecha','>=',ARCH_DESDE)); }
-  if(col==='auditLog') return query(colRef(col),where('ts','>=',Date.now()-BITACORA_DIAS*864e5));
+  if(col==='auditLog'){ const m=new Date(); m.setHours(0,0,0,0); return query(colRef(col),where('ts','>=',m.getTime()-BITACORA_DIAS*864e5)); }
   const dias=sesionDePersonal()?VENTANA_PERSONAL[col]:VENTANA_DUENO[col];
   if(!dias) return colRef(col);
-  return query(colRef(col),where('fecha','>=',localDate(new Date(Date.now()-dias*864e5))));
+  const desde=localDate(new Date(Date.now()-dias*864e5));
+  if(col==='invDiario'){ CONTEOS_DESDE=desde; CONTEOS_VIEJOS=[]; }
+  return query(colRef(col),where('fecha','>=',desde));
 }
 function listenAll(){
   // ══════════════════════════════════════════════════════════════
@@ -3963,6 +3988,7 @@ function listenAll(){
   cols.forEach(col=>{
     _unsubs.push(onSnapshot(refEscucha(col), async snap=>{
       D[col]=snap.docs.map(d=>d.data());
+      if(col==='invDiario'&&CONTEOS_VIEJOS.length) D.invDiario=D.invDiario.concat(CONTEOS_VIEJOS);
       if(col==='ventas'){ _ventasVivas=D.ventas; fundirArchivo(); }
       if(col==='empleados'||col==='sueldos') fundirSueldos();
       marcaColeccionViva(col);
@@ -18471,6 +18497,7 @@ window.ajustarPorcion=async(prodNombre,invId)=>{
 // que "sobra" porque la receta descuenta de más no puede esconder la
 // mozzarella que de verdad falta.
 function mermaPorArticulo(desdeExcl,hastaIncl){
+  conteosDesde(desdeExcl);
   const porArt={};
   for(const c of D.invDiario){
     if(!(c.fecha>desdeExcl&&c.fecha<=hastaIncl)||c.diferencia==null||c.esperado==null) continue;
@@ -18583,6 +18610,7 @@ function cuadreInventario(per){
   if(_cuadreMemo&&_cuadreMemo.llave===llave) return _cuadreMemo.r;
   const {desde,hasta}=R;
   const x=new Date(desde+'T12:00:00'); x.setDate(x.getDate()-21); const desdeExt=localDate(x);
+  conteosDesde(desdeExt);
   const {cons}=consumoRecetaPorDia(desdeExt,hasta);
   const {sinReceta}=consumoRecetaPorDia(desde,hasta);
   const idx=indiceCompras();
@@ -18670,6 +18698,8 @@ window.setCuadrePer=p=>{CUADRE_PER=p;CUADRE_TODOS=false;renderInv();};
 window.cuadreVerTodos=()=>{CUADRE_TODOS=!CUADRE_TODOS;renderInv();};
 function renderInvCuadre(){
   const C=cuadreInventario(CUADRE_PER), T=C.tot;
+  if(conteosCargando()) return `<div class="card" style="margin-bottom:12px;"><div class="ct">Cuadre de inventario</div>
+    <p style="font-size:12.5px;color:var(--text3);margin:0;">Bajando los conteos de semanas anteriores…</p></div>`;
   const pctVenta=v=>C.venta>0?` · ${(Math.abs(v)/C.venta*100).toFixed(1)}% de la venta`:'';
   const btnPer=(k,t)=>`<button class="btn ${CUADRE_PER===k?'bp':'bs'} bsm" onclick="setCuadrePer('${k}')">${t}</button>`;
   const linea=(lab,v,signo,fuerte)=>`<div class="sr" style="${fuerte?'font-weight:700;border-top:1px solid var(--border);padding-top:8px;':''}">
