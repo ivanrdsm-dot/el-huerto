@@ -58,6 +58,8 @@ def main():
         ('cajera', 'registra su conteo del día', True, lambda t: req(t, 'PATCH', 'invDiario/prueba-permisos', {'fields': {'fecha': txt('2026-11-28'), 'qty': num(3)}})),
         ('cajera', 'borra un conteo', False, lambda t: req(t, 'DELETE', 'invDiario/prueba-permisos')),
         ('cajera', 'registra una merma', True, lambda t: req(t, 'PATCH', 'kpiCaptura/prueba-permisos', {'fields': {'tipo': txt('merma'), 'fecha': txt('2026-11-28')}})),
+        ('cajera', 'suma sus lecturas de Firebase', True, lambda t: req(t, 'PATCH', 'sistema/lecturas', {'fields': {'est': {'mapValue': {'fields': {'2026-11-28': num(10)}}}}}, ['est'])),
+        ('cajera', 'escribe el número real de Google', True, lambda t: req(t, 'PATCH', 'sistema/lecturas', {'fields': {'realTs': num(1)}}, ['realTs'])),
         ('cajera', 'checa su entrada', True, lambda t: req(t, 'PATCH', 'checkins/prueba-permisos', {'fields': {'fecha': txt('2026-11-28')}})),
         ('dueño', 'borra la tarjeta de prueba', True, lambda t: req(t, 'DELETE', 'lealtad/prueba-permisos')),
         ('dueño', 'borra el conteo de prueba', True, lambda t: req(t, 'DELETE', 'invDiario/prueba-permisos')),

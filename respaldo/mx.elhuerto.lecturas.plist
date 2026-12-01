@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Cada hora: las lecturas reales de Firebase a sistema/lecturas (Inicio → Uso de Firebase). -->
+<plist version="1.0"><dict>
+  <key>Label</key><string>mx.elhuerto.lecturas</string>
+  <key>ProgramArguments</key><array>
+    <string>/bin/zsh</string>
+    <string>/Users/ivancadavieeco/DESARROLLO/06 EL HUERTO/EL HUERTO/respaldo/lecturas.sh</string>
+  </array>
+  <key>StartInterval</key><integer>3600</integer>
+</dict></plist>

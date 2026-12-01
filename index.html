@@ -1429,6 +1429,7 @@ nav{padding-top:env(safe-area-inset-top);}
     <div style="margin-top:10px;">
       <!-- Salud del negocio: los números que dicen si el modelo aguanta -->
       <div class="g4" style="margin-bottom:10px;" id="db-salud"></div>
+      <div class="card" id="db-lecturas" style="margin-bottom:10px;display:none;"></div>
   <!-- Mes por mes desde la primera venta (Mes e Histórico) -->
   <div class="card" id="db-historico" style="display:none;margin-bottom:10px;"></div>
   <!-- v15.94: cuándo vendes (día × hora) y qué se vende (mezcla) -->
@@ -3203,7 +3204,7 @@ nav{padding-top:env(safe-area-inset-top);}
 <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.11.0/firebase-app.js";
-import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, setDoc, deleteDoc, onSnapshot, getDoc, getDocFromServer, getDocFromCache, getDocsFromServer, limit, query, where, writeBatch, connectFirestoreEmulator } from "https://www.gstatic.com/firebasejs/10.11.0/firebase-firestore.js";
+import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, setDoc, deleteDoc, onSnapshot, getDoc, getDocFromServer, getDocFromCache, getDocsFromServer, limit, query, where, writeBatch, increment, connectFirestoreEmulator } from "https://www.gstatic.com/firebasejs/10.11.0/firebase-firestore.js";
 import { getAuth, connectAuthEmulator, signInAnonymously, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, updatePassword, signOut } from "https://www.gstatic.com/firebasejs/10.11.0/firebase-auth.js";
 
 const FB={apiKey:"AIzaSyDIHAi46hAgLttbjJe_6pF3jTMvyjQ9BbM",authDomain:"el-huerto-95801.firebaseapp.com",projectId:"el-huerto-95801",storageBucket:"el-huerto-95801.firebasestorage.app",messagingSenderId:"907900755611",appId:"1:907900755611:web:fc6ad8c3221115880fb03e"};
@@ -3743,7 +3744,7 @@ function conteosDesde(fecha){
   if(!_cargandoConteos){
     const hasta=CONTEOS_DESDE;
     _cargandoConteos=getDocsFromServer(query(colRef('invDiario'),where('fecha','>=',fecha),where('fecha','<',hasta)))
-      .then(sn=>{ const viejos=sn.docs.map(d=>d.data());
+      .then(sn=>{ const viejos=sn.docs.map(d=>d.data()); contarLecturas(sn.size);
         CONTEOS_VIEJOS=viejos.concat(CONTEOS_VIEJOS); D.invDiario=D.invDiario.concat(viejos);
         CONTEOS_DESDE=fecha; _conteosVer++; })
       .catch(e=>console.warn('conteos anteriores:',e?.code||e))
@@ -3752,6 +3753,42 @@ function conteosDesde(fecha){
   return false;
 }
 const conteosCargando=()=>!!_cargandoConteos;
+// ══ CUÁNTO LEE CADA APARATO (v16.13 · 1-dic) ══════════════════
+// Google cobra lo que pase de 50 mil lecturas al día (el día de Google
+// empieza a medianoche del Pacífico). Cada aparato estima lo que leyó y lo
+// suma en sistema/lecturas (est.{día} y apar.{día}.{quién}); la Mac de
+// Iván escribe cada hora el número REAL de Google en real.{día}.
+// Regla de Google: si el aparato volvió en menos de 30 min, al reconectar
+// solo se cobra lo que cambió; si no, se cobra todo lo que baja.
+const diaGoogle=()=>new Date().toLocaleDateString('en-CA',{timeZone:'America/Los_Angeles'});
+let LECT_PEND=0, LECTURAS=null;
+const _lectVistas=new Set();
+const LECT_FRIO=(()=>{ try{ const t=+localStorage.getItem('h5lectUlt')||0; return !t||Date.now()-t>30*60e3; }catch(e){ return true; } })();
+const contarLecturas=n=>{ if(n>0) LECT_PEND+=n; };
+function lecturasDeSnap(col,snap){
+  if(!_lectVistas.has(col)){ _lectVistas.add(col); if(LECT_FRIO) contarLecturas(Math.max(1,snap.size)); return; }
+  if(!snap.metadata.fromCache&&!snap.metadata.hasPendingWrites) contarLecturas(snap.docChanges().length);
+}
+async function subirLecturas(){
+  if(!LECT_PEND||!SESSION||MODO_MENU||MODO_PANTALLA) return;
+  const n=LECT_PEND, dia=diaGoogle(), quien=String(SESSION.nombre||SESSION.tipo||'—').replace(/[.~*/\[\]]/g,' ').slice(0,30);
+  LECT_PEND=0;
+  try{ await setDoc(doc(db,'sistema','lecturas'),{est:{[dia]:increment(n)},apar:{[dia]:{[quien]:increment(n)}}},{merge:true}); }
+  catch(e){ LECT_PEND+=n; }
+}
+setInterval(()=>{ try{ if(document.visibilityState==='visible') localStorage.setItem('h5lectUlt',String(Date.now())); }catch(e){} },60e3);
+setInterval(subirLecturas,15*60e3);
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='hidden'){ try{ localStorage.setItem('h5lectUlt',String(Date.now())); }catch(e){} subirLecturas(); } });
+function escucharLecturas(){
+  _unsubs.push(onSnapshot(doc(db,'sistema','lecturas'),sn=>{ LECTURAS=sn.data()||null; },e=>console.warn('lecturas:',e?.code||e)));
+}
+// Lecturas de un día: lo real de Google si ya llegó, si no la estimación
+function lecturasDia(dia){
+  const r=LECTURAS?.real?.[dia], e=LECTURAS?.est?.[dia];
+  return r!=null?{n:Number(r),real:true}:e!=null?{n:Number(e),real:false}:null;
+}
+const LECT_GRATIS=50000, LECT_USD_100K=0.06, USD_MXN=18;
+const costoLecturas=n=>Math.max(0,n-LECT_GRATIS)/1e5*LECT_USD_100K*USD_MXN;
 // ══ ARCHIVO DE VENTAS (v15.95 · 12-nov) ═════════════════════
 // El dueño bajaba TODAS las ventas cada vez que abría la app: 6,400
 // documentos, y 1,300 más cada mes. Las ventas de los meses cerrados ya
@@ -3988,6 +4025,7 @@ function listenAll(){
   cols.forEach(col=>{
     _unsubs.push(onSnapshot(refEscucha(col), async snap=>{
       D[col]=snap.docs.map(d=>d.data());
+      lecturasDeSnap(col,snap);
       if(col==='invDiario'&&CONTEOS_VIEJOS.length) D.invDiario=D.invDiario.concat(CONTEOS_VIEJOS);
       if(col==='ventas'){ _ventasVivas=D.ventas; fundirArchivo(); }
       if(col==='empleados'||col==='sueldos') fundirSueldos();
@@ -4043,7 +4081,7 @@ function listenAll(){
   // el pedido conjunto de desechables solo el personal.
   // v16.09: va DESPUÉS del if/else de arriba (en v16.02 quedó en medio y
   // le robó el else: el archivo solo se reiniciaba en la vista pública).
-  escucharMarca(); escucharConfig(); if(!publico) escucharPedidoDesechables();
+  escucharMarca(); escucharConfig(); if(!publico){ escucharPedidoDesechables(); escucharLecturas(); }
 }
 // ── Colecciones que se cayeron: se dice en voz alta ──────────
 // Un dato que no se pudo leer NO es un dato en cero. Mientras alguna
@@ -7104,7 +7142,8 @@ async function registrarLote(lote){
       await fsSet('gastos',{id:++gid,fecha:g.fecha,...(g.fechaTicket?{fechaTicket:g.fechaTicket}:{}),ticket:g.ticket,
         prov:g.prov,cat:g.cat,tipoEstrategico:'operacion',metodo:g.metodo,monto,partidas,notas:g.notas,...(g.extra||{})});
       // Y la recepción: que el personal confirme lo que de verdad llegó
-      try{ await crearRecepcion(g,g.p.filter(x=>x[1]).map(([c,art,q,u,imp])=>{
+      // (una compra que ya estaba en el conteo no tiene nada que recibir)
+      if(!g.sinRecepcion) try{ await crearRecepcion(g,g.p.filter(x=>x[1]).map(([c,art,q,u,imp])=>{
         const inv=buscar(art); return inv?{c,art:inv.nombre,invId:inv.id,qCompra:q,uCompra:u,i:imp}:null;}).filter(Boolean)); }catch(e){ console.warn('recepción:',e); }
     }
   }
@@ -18215,6 +18254,70 @@ function compradoPorSemana(desde,hasta,semanas){
 // registró) no se usa: no se sabe cuánto fue.
 // Índice de compras por artículo: UNA pasada por los tickets (antes se
 // recorrían todos por cada artículo y tramo: 10 s en abrir la pantalla).
+// v16.13: la fecha de llegada de la última compra que entró al inventario
+function ultimaCompraInv(){
+  let u=null;
+  for(const g of D.gastos){
+    if(!(g.partidas||[]).some(p=>p.art&&!p.noInv)) continue;
+    const f=llegadaDe(g); if(f&&(!u||f>u)) u=f;
+  }
+  return u;
+}
+// v16.13: insumos que el sistema tiene en cero (o menos) pero las ventas
+// de los últimos 7 días los usaron según la receta. Casi siempre es una
+// compra sin registrar o algo que no se ha contado.
+let _enCeroMemo=null;
+function insumosEnCero(){
+  const td=today();
+  const llave=[td,D.ventas.length,D.recetas.length,D.inventario.map(i=>i.id+':'+(i.qty||0)).join(',')].join('|');
+  if(_enCeroMemo&&_enCeroMemo.llave===llave) return _enCeroMemo.r;
+  const {cons}=consumoRecetaPorDia(addDiasISO(td,-7),td);
+  let ok={}; try{ const o=JSON.parse(localStorage.getItem('h5enCeroOk')||'{}'); if(o.fecha===td) ok=o.ids||{}; }catch(e){}
+  const r=[];
+  for(const inv of D.inventario){
+    if((Number(inv.qty)||0)>0||ok[inv.id]) continue;
+    const uso=Object.values(cons[inv.id]||{}).reduce((a,b)=>a+b,0);
+    if(!(uso>0)) continue;
+    r.push({inv,uso:Math.round(uso*1000)/1000,pesos:inv.precio>0?r2(uso*inv.precio):0});
+  }
+  r.sort((a,b)=>b.pesos-a.pesos||b.uso-a.uso);
+  _enCeroMemo={llave,r}; return r;
+}
+function renderEnCeroCard(){
+  let z; try{ z=insumosEnCero(); }catch(e){ return ''; }
+  if(!z.length) return '';
+  const fila=x=>{ const u=x.inv.unidadOf||x.inv.unit||'pz', id=JSON.stringify(String(x.inv.id)).replace(/"/g,'&quot;');
+    return `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--border);">
+      <div style="min-width:0;flex:1 1 200px;"><div style="font-size:13.5px;font-weight:600;">${esc(x.inv.nombre)}</div>
+        <div style="font-size:11.5px;color:var(--text3);">esta semana las ventas usaron ${cantTxt(x.uso,x.inv.unit)}</div></div>
+      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+        <input id="cz-${esc(String(x.inv.id))}" type="number" inputmode="decimal" step="any" min="0" placeholder="Hay" style="width:80px;padding:5px 8px;font-size:12.5px;">
+        <span style="font-size:12.5px;color:var(--text3);">${esc(u)}</span>
+        <button class="btn bp bsm" onclick="enCeroContar(${id})">Guardar</button>
+        <button class="btn bs bsm" onclick="enCeroAcabo(${id})">Sí se acabó</button></div></div>`; };
+  return `<div class="card" style="margin-bottom:12px;border-left:4px solid var(--red);">
+    <div class="sh"><span class="ct" style="margin-bottom:0;">En cero, pero se sigue vendiendo</span>
+      <span style="font-size:12.5px;color:var(--text3);">${z.length} insumo${z.length===1?'':'s'}</span></div>
+    <p style="font-size:11.5px;color:var(--text3);margin:4px 0 0;line-height:1.45;">El sistema dice que no hay y esta semana se vendieron platillos que los llevan. Casi siempre es una compra que no se registró o algo que no se ha contado. Escribe cuánto hay de verdad.</p>
+    ${z.slice(0,10).map(fila).join('')}
+    ${z.length>10?`<div style="font-size:11.5px;color:var(--text3);padding-top:6px;">y ${z.length-10} más: aparecen al guardar estos.</div>`:''}
+  </div>`;
+}
+window.enCeroContar=async id=>{
+  const inv=D.inventario.find(o=>String(o.id)===String(id)); if(!inv) return;
+  const raw=$('cz-'+id)?.value;
+  if(raw===''||raw==null||isNaN(parseFloat(raw))){toast('Escribe cuánto hay',2400,'warn');return;}
+  await invGuardarCantidad(inv.id,raw);
+  _enCeroMemo=null; renderInv();
+};
+window.enCeroAcabo=id=>{
+  const inv=D.inventario.find(o=>String(o.id)===String(id)); if(!inv) return;
+  try{ const td=today(), o=JSON.parse(localStorage.getItem('h5enCeroOk')||'{}'); const ids=o.fecha===td?(o.ids||{}):{};
+    ids[inv.id]=1; localStorage.setItem('h5enCeroOk',JSON.stringify({fecha:td,ids})); }catch(e){}
+  logAudit('insumo_en_cero_confirmado',{articulo:inv.nombre});
+  toast(`${inv.nombre}: anotado que se acabó. Si se sigue vendiendo, revisa la receta o registra la compra.`,4500);
+  _enCeroMemo=null; renderInv();
+};
 function indiceCompras(){
   const porInv={};
   const invs=D.inventario.map(i=>({i,k:normInvNombre(i.nombre)}));
@@ -18622,11 +18725,24 @@ function cuadreInventario(per){
     const m=(caps[c.productoId]??={}); const p=m[c.fecha];
     if(!p||(c.ts||0)>=(p.ts||0)) m[c.fecha]=c;
   }
-  const filas=[], sinConteo=[], sinPrecio=[], imposibles=[];
+  const filas=[], sinConteo=[], sinPrecio=[], imposibles=[], sinTicket=[];
   for(const inv of invConteo()){
     const m=caps[inv.id]||{}, fs=Object.keys(m).sort();
     const compraEn=(a,b)=>(idx[inv.id]||[]).filter(c=>c.f>a&&c.f<=b);
     const usoEn=(a,b)=>Object.entries(cons[inv.id]||{}).reduce((s,[f,q])=>f>a&&f<=b?s+q:s,0);
+    // v16.13: mercancía que llegó sin ticket. Entre dos conteos seguidos
+    // la existencia SUBIÓ sin compra registrada, y quedó arriba de lo más
+    // alto de la semana anterior (si solo regresa a donde estaba, fue algo
+    // que un día no se contó, no una compra).
+    if(inv.precio>0) for(let i=1;i<fs.length;i++){
+      const p=fs[i-1], q=fs[i]; if(q<desde||q>hasta||m[q].sinCompraOk) continue;
+      if(compraEn(p,q).length) continue;
+      const mer=mermas.filter(k=>k.insumoId==inv.id&&k.fecha>p&&k.fecha<=q).reduce((s,k)=>s+(Number(k.cantidad)||0),0);
+      const qq=Number(m[q].qty)||0, esp=(Number(m[p].qty)||0)-usoEn(p,q)-mer, sube=Math.round((qq-esp)*1000)/1000;
+      const hace7=addDiasISO(q,-7), maxPrev=Math.max(0,...fs.filter(f=>f>=hace7&&f<q).map(f=>Number(m[f].qty)||0));
+      const pesos=r2(sube*inv.precio);
+      if(sube>0&&qq>maxPrev*1.05&&pesos>=40&&pesos<=5000) sinTicket.push({inv,desde:p,fecha:q,q:Math.round(sube*100)/100,pesos,capId:m[q].id});
+    }
     const a=[...fs].reverse().find(f=>f<desde)||fs.find(f=>f>=desde&&f<=hasta);
     const b=a?[...fs].reverse().find(f=>f>a&&f<=hasta):null;
     if(!a||!b){
@@ -18663,7 +18779,9 @@ function cuadreInventario(per){
   let compraTot=0, compraLigada=0; const sinArticulo={};
   for(const g of D.gastos){
     const fl=llegadaDe(g); if(!fl||fl<desde||fl>hasta) continue;
-    (g.partidas||[]).forEach((pt,k)=>{
+    // Renta, IMSS, Banamex y servicios no son mercancía (v16.13)
+    if(g.fijo||['renta','servicios','nomina'].includes(g.cat)) continue;
+    (g.partidas||[]).forEach((pt,k)=>{ if(pt.u==='pago') return;
       // "No es inventario" (gas, servicio, propina…): fuera de la cuenta
       const imp=Number(pt.i)||0, nom=pt.art||pt.c; if(!nom||pt.noInv) return;
       compraTot+=imp;
@@ -18681,7 +18799,8 @@ function cuadreInventario(per){
   const r={...R,filas:filas.sort((p,q)=>Math.abs(q.p.dif??0)-Math.abs(p.p.dif??0)),tot,venta,ventaCosteada,cobertura,
     sinReceta:Object.entries(sinReceta).map(([nom,s])=>({nom,...s})).sort((p,q)=>q.n-p.n),
     sinArticulo:Object.entries(sinArticulo).map(([nom,s])=>({nom,...s})).sort((p,q)=>q.pesos-p.pesos),
-    sinConteo,sinPrecio,imposibles,compraTot:r2(compraTot),compraLigada:r2(compraLigada)};
+    sinConteo,sinPrecio,imposibles,compraTot:r2(compraTot),compraLigada:r2(compraLigada),
+    sinTicket:sinTicket.sort((a,b)=>b.pesos-a.pesos),ultimaCompra:ultimaCompraInv()};
   _cuadreMemo={llave,r};
   return r;
 }
@@ -18778,8 +18897,8 @@ function cuadreAdivinaArticulo(nombre){
 const cuadreUnidadPrecio=inv=>{const u=normUnit(inv.unit||'');return u==='g'?{u:'kg',f:1000}:u==='ml'?{u:'L',f:1000}:{u:inv.unit||'pz',f:1};};
 function renderCuadrePendientes(C){
   const opts=[...D.inventario].sort((a,b)=>a.nombre.localeCompare(b.nombre));
-  const total=C.sinArticulo.length+C.sinReceta.length+C.sinPrecio.length+C.sinConteo.length+C.imposibles.length;
-  const dinero=r2(C.sinArticulo.reduce((s,x)=>s+x.pesos,0)+C.sinReceta.reduce((s,x)=>s+x.pesos,0));
+  const total=C.sinArticulo.length+C.sinReceta.length+C.sinPrecio.length+C.sinConteo.length+C.imposibles.length+C.sinTicket.length;
+  const dinero=r2(C.sinArticulo.reduce((s,x)=>s+x.pesos,0)+C.sinReceta.reduce((s,x)=>s+x.pesos,0)+C.sinTicket.reduce((s,x)=>s+x.pesos,0));
   const sub=(t,n,desc)=>`<div style="margin:14px 0 6px;"><div style="font-size:13.5px;font-weight:700;">${t} <span style="color:var(--text3);font-weight:500;">(${n})</span></div><div style="font-size:11.5px;color:var(--text3);">${desc}</div></div>`;
   const fila=(izq,der)=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--border);">${izq}<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">${der}</div></div>`;
   const nombre=(t,d)=>`<div style="min-width:0;flex:1 1 220px;"><div style="font-size:13.5px;font-weight:600;">${t}</div>${d?`<div style="font-size:11.5px;color:var(--text3);">${d}</div>`:''}</div>`;
@@ -18789,6 +18908,22 @@ function renderCuadrePendientes(C){
     <div class="sh"><span class="ct" style="margin-bottom:0;">4. Completar el cuadre</span>
       <span style="font-size:12.5px;color:var(--text3);">${total} pendiente${total===1?'':'s'}${dinero>0?` · mueven ${fmt(dinero)}`:''}</span></div>
     <p style="font-size:11.5px;color:var(--text3);margin:4px 0 0;">Mientras esto no esté completo, la diferencia sin explicar mezcla lo que de verdad falta con datos que no se registraron. Cada renglón se arregla aquí mismo.</p>`;
+  if(!C.compraTot&&C.venta>0) h+=`<div style="margin-top:10px;padding:10px 12px;border-radius:8px;background:var(--red-bg);font-size:12.5px;line-height:1.45;">
+      <b>En este período no hay ninguna compra registrada</b>${C.ultimaCompra?` (la última llegó el ${fmtFecha(C.ultimaCompra)})`:''}. Lo que llegó sin ticket no está en la cuenta: la diferencia de abajo mezcla compras con faltantes.
+      ${SESSION?.tipo==='admin'?`<div style="margin-top:8px;"><button class="btn bp bsm" onclick="dbIr('ticket')">Subir ticket</button></div>`:''}</div>`;
+  if(C.sinTicket.length){
+    const provs=[...new Set([...D.gastos.filter(g=>g.cat==='proveedor'||g.cat==='costco').map(g=>provCanonico(g.prov)||g.prov),...(D.provDir||[]).map(p=>p.nombre)].filter(Boolean))].sort();
+    h+=sub('Llegó mercancía sin ticket',C.sinTicket.length,'Entre dos conteos la existencia subió y no hay compra registrada. Escribe a quién se le compró y cuánto costó: queda como gasto y el cuadre la cuenta. Si no fue compra (se había guardado, se contó mal), márcalo.');
+    h+=`<datalist id="cq-provs">${provs.map(p=>`<option value="${esc(p)}"></option>`).join('')}</datalist>`;
+    C.sinTicket.forEach((x,i)=>{
+      h+=fila(nombre(esc(x.inv.nombre),`subió ${cantTxt(x.q,x.inv.unit)} del ${fmtFecha(x.desde)} al ${fmtFecha(x.fecha)} · aprox. ${fmt(x.pesos)}`),
+        `<input id="cq-st-prov-${i}" list="cq-provs" placeholder="Proveedor" style="width:150px;padding:5px 8px;font-size:12.5px;">
+         <input id="cq-st-q-${i}" type="number" inputmode="decimal" step="any" min="0" value="${x.q}" style="width:80px;padding:5px 8px;font-size:12.5px;"><span style="font-size:12.5px;color:var(--text3);">${esc(x.inv.unit||'pz')}</span>
+         <span style="font-size:12.5px;color:var(--text3);">$</span><input id="cq-st-imp-${i}" type="number" inputmode="decimal" step="0.01" min="0" value="${x.pesos}" style="width:90px;padding:5px 8px;font-size:12.5px;">
+         <button class="btn bp bsm" onclick="cuadreSinTicket(${i})">Registrar compra</button>
+         <button class="btn bs bsm" onclick="cuadreNoCompra(${i})">No fue compra</button>`);
+    });
+  }
   if(C.sinArticulo.length){
     h+=sub('Compras que no entraron al inventario',C.sinArticulo.length,'Liga cada partida a su artículo: entra al inventario en la fecha en que llegó y el cuadre la cuenta. Si no es un insumo (gas, servicio, propina), márcala como "No es inventario".');
     C.sinArticulo.forEach((x,i)=>{
@@ -18858,6 +18993,28 @@ window.cuadreLigar=async i=>{
   }
   logAudit('cuadre_ligar_compra',{partida:x.nom,articulo:inv.nombre,tickets:x.refs.length,pesos:x.pesos,entro,sinUnidad});
   toast(`${x.nom} quedó ligado a ${inv.nombre}${sinUnidad?` · ${sinUnidad} sin unidad convertible: revisa la cantidad`:''}`,4500,sinUnidad?'warn':'');
+  cuadreRefrescar();
+};
+window.cuadreSinTicket=async i=>{
+  const C=cuadreInventario(CUADRE_PER), x=C.sinTicket[i]; if(!x) return;
+  const prov=($('cq-st-prov-'+i)?.value||'').trim(), q=parseFloat($('cq-st-q-'+i)?.value), costo=parseFloat($('cq-st-imp-'+i)?.value);
+  if(!prov){toast('Escribe a quién se le compró',2400,'warn');return;}
+  if(!(q>0)||!(costo>0)){toast('Escribe la cantidad y lo que costó',2400,'warn');return;}
+  const provC=provCanonico(prov)||prov, ticket=`SINTICKET-${x.inv.id}-${x.fecha}`;
+  if(D.gastos.some(g=>g.ticket===ticket)){toast('Esa compra ya está registrada',2400,'warn');return;}
+  await registrarLote([{ticket,prov:provC,cat:/costco/i.test(provC)?'costco':'proveedor',metodo:'efectivo',
+    fecha:x.fecha,llegada:x.fecha,yaContado:true,sinRecepcion:true,
+    notas:`Sin ticket: registrada desde el cuadre (el conteo del ${fmtFecha(x.fecha)} subió sin compra).`,
+    p:[[x.inv.nombre,x.inv.nombre,q,x.inv.unit,r2(costo)]]}]);
+  logAudit('compra_sin_ticket',{articulo:x.inv.nombre,fecha:x.fecha,q,costo,prov:provC});
+  toast(`Compra registrada: ${x.inv.nombre}, ${fmt(costo)} con ${provC}`,3500);
+  cuadreRefrescar();
+};
+window.cuadreNoCompra=async i=>{
+  const C=cuadreInventario(CUADRE_PER), x=C.sinTicket[i]; if(!x) return;
+  if(!confirm(`${x.inv.nombre}: lo que subió el ${fmtFecha(x.fecha)} no fue una compra?\n\nSale de esta lista; el conteo no cambia.`)) return;
+  await fsSetCampos('invDiario',x.capId,{sinCompraOk:true});
+  logAudit('subida_no_compra',{articulo:x.inv.nombre,fecha:x.fecha,q:x.q});
   cuadreRefrescar();
 };
 window.cuadreNoInv=async i=>{
@@ -19820,6 +19977,7 @@ function renderInvCaptura(){
   const pctHoy=tocan.length?Math.round(hechosHoy/tocan.length*100):0;
   let html=`
     <div id="inv-recibir"></div>
+    ${renderEnCeroCard()}
     <div class="card" style="margin-bottom:12px;">
       <div class="sh"><span class="ct" style="margin-bottom:0;">Hoy toca contar ${tocan.length} artículos</span>
         <span class="mono fw7" style="color:${pctHoy===100?'var(--accent)':'var(--text2)'};">${hechosHoy} de ${tocan.length}</span></div>
@@ -22519,6 +22677,7 @@ function renderDashboard(){
   renderEventosAtencion();
   renderDbPeriodo();
   try{renderDbHoy();}catch(e){console.warn('hoy:',e);}
+  try{renderDbLecturas();}catch(e){console.warn('lecturas:',e);}
   try{renderDbViz();}catch(e){console.warn('viz:',e);}
   try{renderDbHoras();}catch(e){console.warn('horas:',e);}
   try{renderDbMezcla();}catch(e){console.warn('mezcla:',e);}
@@ -23587,6 +23746,24 @@ function atencionDueno(){
     if(sc.length) out.push({sev:1,txt:`Cerraron sin conteo: ${sc.map(c=>fmtFecha(c.fecha)).join(', ')}`,
       det:sc.slice(0,2).map(c=>`${c.cerroNombres?.[0]||c.realizadoPor||'—'}: "${c.sinConteo.motivo}"`).join(' · '),ir:'inventario'});
   }catch(e){}
+  // v16.13: compras que no se han registrado
+  try{ const u=ultimaCompraInv(), dias=u?Math.round((new Date(td+'T12:00:00')-new Date(u+'T12:00:00'))/864e5):null;
+    const vendio=D.ventas.some(v=>!v.anulada&&v.fecha>=addDiasISO(td,-7)&&v.fecha<=td);
+    if(vendio&&(dias==null||dias>=7)) out.push({sev:0,txt:u?`No hay compras registradas desde el ${fmtFecha(u)} (${dias} días)`:'No hay compras registradas',
+      det:'Lo que llega sin ticket no entra al inventario y el cuadre lo confunde con faltantes. Toca para subir un ticket.',ir:'ticket'});
+  }catch(e){}
+  // v16.13: insumos en cero que se siguen vendiendo
+  try{ const z=insumosEnCero();
+    if(z.length) out.push({sev:1,txt:`${z.length} insumo${z.length===1?'':'s'} en cero y se sigue${z.length===1?'':'n'} vendiendo`,
+      det:z.slice(0,4).map(x=>x.inv.nombre).join(' · ')+' · toca para contarlos',ir:'encero'});
+  }catch(e){}
+  // v16.13: lecturas de Firebase fuera de lo normal
+  try{ const hoyG=diaGoogle(), L=lecturasDia(hoyG);
+    const ay=new Date(hoyG+'T12:00:00'); ay.setDate(ay.getDate()-1); const La=lecturasDia(localDate(ay));
+    const peor=[L,La].filter(Boolean).sort((a,b)=>b.n-a.n)[0];
+    if(peor&&peor.n>LECT_GRATIS*1.6) out.push({sev:2,txt:`Firebase: ${Math.round(peor.n/1000)} mil lecturas ${peor===L?'hoy':'ayer'} (lo gratis son 50 mil)`,
+      det:`Lo de arriba se cobra: unos ${fmt(r2(costoLecturas(peor.n)))}. Suele ser una versión nueva o muchas recargas; toca para ver el detalle.`,ir:'lecturas'});
+  }catch(e){}
   const h=new Date().getHours();
   if(h>=14&&!esDiaDescanso(td)){
     const toca=invTocaHoy(), cap=new Set(D.invDiario.filter(c=>c.fecha===td).map(c=>c.productoId));
@@ -23597,6 +23774,9 @@ function atencionDueno(){
 }
 window.dbIr=ir=>{
   if(ir==='cuadre'){ go('inventario'); setInvMode('cuadre'); return; }
+  if(ir==='ticket'){ go('gastos'); try{ tkAbrir(); }catch(e){} return; }
+  if(ir==='encero'){ go('inventario'); setInvMode('captura'); return; }
+  if(ir==='lecturas'){ go('dashboard'); const d=$('db-mas'); if(d) d.open=true; $('db-lecturas')?.scrollIntoView({behavior:'smooth',block:'center'}); return; }
   if(ir==='cierresem'){ go('reportes'); setRpTab('semana'); return; }
   if(ir==='fijos'){ const d=$('db-fijos-det'); if(d){ d.open=true; d.scrollIntoView({behavior:'smooth',block:'start'}); } return; }
   go(ir);
@@ -24127,6 +24307,29 @@ function renderDbMezcla(){
   const resto=lista.length>8?`<div style="font-size:11.5px;color:var(--text3);margin-top:7px;">y ${lista.length-8} producto${lista.length-8===1?'':'s'} más</div>`:'';
   const nota=modo==='ganancia'?`<div style="font-size:11.5px;color:var(--text3);margin-top:7px;">Ganancia = venta menos insumo por receta. Los combos quedan fuera: su costo depende de lo que eligió el cliente.</div>`:'';
   el.innerHTML=cab+barra+chips+rows+resto+nota;
+}
+// v16.13: uso de Firebase de los últimos 7 días (solo el dueño)
+function renderDbLecturas(){
+  const el=$('db-lecturas'); if(!el) return;
+  if(SESSION?.tipo!=='admin'||!LECTURAS){ el.style.display='none'; return; }
+  const dias=[]; for(let i=6;i>=0;i--){ const d=new Date(diaGoogle()+'T12:00:00'); d.setDate(d.getDate()-i); dias.push(localDate(d)); }
+  const xs=dias.map(d=>({d,...(lecturasDia(d)||{n:0,real:false})}));
+  const max=Math.max(LECT_GRATIS*1.2,...xs.map(x=>x.n));
+  const hoy=xs[xs.length-1], apar=Object.entries(LECTURAS.apar?.[hoy.d]||{}).sort((a,b)=>b[1]-a[1]);
+  const costo7=r2(xs.reduce((a,x)=>a+costoLecturas(x.n),0));
+  const k=n=>n>=1000?`${(n/1000).toFixed(n>=10000?0:1)} mil`:String(n);
+  el.style.display='';
+  el.innerHTML=`<div class="sh"><span class="ct" style="margin-bottom:0;">Uso de Firebase</span>
+      <span style="font-size:12.5px;color:var(--text3);">gratis hasta 50 mil lecturas al día</span></div>
+    <div style="display:flex;align-items:flex-end;gap:6px;height:90px;margin:10px 0 4px;position:relative;">
+      <div style="position:absolute;left:0;right:0;bottom:${LECT_GRATIS/max*100}%;border-top:1px dashed var(--text3);opacity:.6;"></div>
+      ${xs.map(x=>`<div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;height:100%;" title="${fmtFecha(x.d)}: ${x.n.toLocaleString('es-MX')} lecturas${x.real?'':' (estimado)'}">
+        <div style="height:${Math.max(2,x.n/max*100)}%;background:${x.n>LECT_GRATIS?'var(--red)':'var(--accent)'};border-radius:4px 4px 0 0;opacity:${x.real?1:.55};"></div></div>`).join('')}
+    </div>
+    <div style="display:flex;gap:6px;font-size:10.5px;color:var(--text3);">${xs.map(x=>`<div style="flex:1;text-align:center;">${k(x.n)}</div>`).join('')}</div>
+    <div style="font-size:11.5px;color:var(--text3);margin-top:8px;line-height:1.5;">
+      Hoy: ${hoy.n.toLocaleString('es-MX')} lecturas${hoy.real?'':' (estimado)'}${apar.length?` · ${apar.slice(0,4).map(([q,n])=>`${esc(q)} ${k(Number(n))}`).join(' · ')}`:''}.
+      Lo que pasa de 50 mil se cobra: ${costo7>0?`unos ${fmt(costo7)} en estos 7 días`:'en estos 7 días no se pagó nada'}. Las barras claras son estimaciones de los aparatos; las sólidas, el número real de Google${LECTURAS.realTs?` (al ${new Date(LECTURAS.realTs).toLocaleString('es-MX',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})})`:''}.</div>`;
 }
 function renderDbHoy(){
   const el=$('db-hoy'); if(!el) return;
