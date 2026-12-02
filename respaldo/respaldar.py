@@ -1,8 +1,14 @@
 """Respaldo semanal de El Huerto FUERA de Firebase.
 
-Solo LEE de Firestore. Guarda todo en ~/Documents/El Huerto - Respaldos/
-(fuera del repositorio: trae ventas, sueldos y clientes). Como Documentos
-se sincroniza con iCloud, el respaldo también queda fuera de la Mac.
+De los datos solo LEE. Lo único que escribe en Firestore es cómo le fue
+(sistema/respaldo), para que Inicio avise si el respaldo falla o se atrasa.
+
+El zip queda en ~/Documents/El Huerto - Respaldos/ (fuera del repositorio:
+trae ventas, sueldos y clientes). Como Documentos se sincroniza con iCloud,
+el respaldo también queda fuera de la Mac. La copia de trabajo vive en
+~/Library/Application Support/El Huerto/ (v16.14): iCloud "duerme"
+los archivos viejos de Documentos y una tarea automática no los puede leer
+(error 11, visto el 2-dic). En Documentos solo se escribe, nunca se lee.
 
 Cuidar la cuota (50 mil lecturas gratis al día):
   · Las colecciones chicas se bajan completas cada vez (~2 mil documentos).
@@ -16,15 +22,16 @@ Cada corrida deja un zip con fecha (AAAA-MM-DD.zip) con todo lo que hay en
 
 Lo que se borra en Firebase NO se borra del respaldo: aquí sobra, no falta.
 
-Uso:  ./respaldo/respaldar.sh          (lo corre la Mac cada domingo)
+Uso:  ./respaldo/respaldar.sh          (la Mac lo revisa cada hora)
       python3 respaldo/respaldar.py     (a mano; antes: npx firebase projects:list)
 """
-import json, os, sys, time, datetime, zipfile, urllib.request
+import json, os, shutil, sys, time, datetime, zipfile, urllib.parse, urllib.request
 
 PROY = 'el-huerto-95801'
 B = os.environ.get('HUERTO_FS', 'https://firestore.googleapis.com/v1') + f'/projects/{PROY}/databases/(default)/documents'
 DEST = os.path.expanduser(os.environ.get('HUERTO_RESPALDO', '~/Documents/El Huerto - Respaldos'))
-BASE = os.path.join(DEST, 'base')
+LOCAL = os.path.expanduser(os.environ.get('HUERTO_LOCAL', '~/Library/Application Support/El Huerto'))
+BASE = os.path.join(LOCAL, 'base')
 ESTADO = os.path.join(BASE, '_estado.json')
 TOPE = int(os.environ.get('HUERTO_TOPE', '12000'))
 GUARDAR = 12
@@ -39,6 +46,20 @@ def pedir(url, body=None):
     req = urllib.request.Request(url, data=json.dumps(body).encode() if body is not None else None,
                                  headers={'Authorization': 'Bearer ' + TOK, 'Content-Type': 'application/json'})
     return json.load(urllib.request.urlopen(req, timeout=120))
+
+def publicar(campos):
+    """Escribe en sistema/respaldo solo los campos dados (lo demás se queda)."""
+    def v(x):
+        if x is None: return {'nullValue': None}
+        if isinstance(x, bool): return {'booleanValue': x}
+        if isinstance(x, int): return {'integerValue': str(x)}
+        if isinstance(x, list): return {'arrayValue': {'values': [v(y) for y in x]}}
+        return {'stringValue': str(x)}
+    mask = '&'.join('updateMask.fieldPaths=' + urllib.parse.quote(k) for k in campos)
+    req = urllib.request.Request(B + '/sistema/respaldo?' + mask, method='PATCH',
+                                 data=json.dumps({'fields': {k: v(x) for k, x in campos.items()}}).encode(),
+                                 headers={'Authorization': 'Bearer ' + TOK, 'Content-Type': 'application/json'})
+    urllib.request.urlopen(req, timeout=60)
 
 def consulta(col, where=None, campo=None, desc=False, maximo=None):
     """runQuery paginado de 300 en 300. Con filtro de rango Firestore pide
@@ -81,6 +102,7 @@ def guardar(col, docs):
     os.replace(f + '.tmp', f)
 
 def main():
+    os.makedirs(DEST, exist_ok=True)
     os.makedirs(BASE, exist_ok=True)
     estado = json.load(open(ESTADO)) if os.path.exists(ESTADO) else {'historiaHasta': {}, 'historiaCompleta': {}}
     hoy = datetime.date.today()
@@ -118,19 +140,66 @@ def main():
             estado['incluye'][c] = True
         for d in lote: base[d['name']] = d
         guardar(c, base); resumen[c] = len(base)
-    estado.update({'ultimo': datetime.datetime.now().isoformat(timespec='seconds'), 'leidos': leidos, 'documentos': resumen})
-    json.dump(estado, open(ESTADO, 'w'), ensure_ascii=False, indent=1)
-    # 4) zip con fecha y limpieza de los viejos
-    zpath = os.path.join(DEST, hoy.isoformat() + '.zip')
-    with zipfile.ZipFile(zpath + '.tmp', 'w', zipfile.ZIP_DEFLATED) as z:
+    json.dump(estado, open(ESTADO, 'w'), ensure_ascii=False, indent=1)   # por dónde va la historia
+    # 4) zip con fecha: se arma aparte, se revisa y hasta entonces se guarda
+    tmp = os.path.join(LOCAL, 'armando.zip')
+    with zipfile.ZipFile(tmp, 'w', zipfile.ZIP_DEFLATED) as z:
         for f in sorted(os.listdir(BASE)):
             if f.endswith('.json'): z.write(os.path.join(BASE, f), f)
-    os.replace(zpath + '.tmp', zpath)
+    with zipfile.ZipFile(tmp) as z:
+        for c, n in resumen.items():
+            hay = len(json.loads(z.read(c + '.json')))
+            if hay != n: raise RuntimeError(f'el zip trae {hay} de {n} en {c}')
+    peso = os.path.getsize(tmp)
+    shutil.copyfile(tmp, os.path.join(DEST, hoy.isoformat() + '.zip')); os.remove(tmp)
     zips = sorted(f for f in os.listdir(DEST) if f.endswith('.zip') and f[:4].isdigit())
     for f in zips[:-GUARDAR]: os.remove(os.path.join(DEST, f))
     falta = [c for c in GRANDES if c in cols and not estado['historiaCompleta'].get(c)]
+    # 5) ya está guardado: se apunta y se le dice a la app
+    estado.update({'ultimo': datetime.datetime.now().isoformat(timespec='seconds'), 'leidos': leidos, 'documentos': resumen})
+    json.dump(estado, open(ESTADO, 'w'), ensure_ascii=False, indent=1)
+    try:
+        publicar({'ultimoTs': int(time.time() * 1000), 'docs': sum(resumen.values()), 'pesoKB': peso // 1024, 'copias': len(zips[-GUARDAR:]),
+                  'pendiente': falta, 'error': None, 'errorTs': None, 'intentos': 0})
+    except Exception as e:
+        print('(no se pudo avisar a la app:', type(e).__name__ + ')')
     print(f"Respaldo {hoy}: {sum(resumen.values())} documentos en {len(resumen)} colecciones · {leidos} lecturas"
           + (f" · historia pendiente: {', '.join(falta)}" if falta else ' · historia completa'))
 
+# ── ¿Ya toca? ── La Mac pregunta cada hora. Toca si no hay respaldo bueno
+# desde el último domingo a las 9 pm. Si un intento falla, se vuelve a
+# intentar a la hora (dos veces) y luego cada 6 horas: cada intento cuesta
+# lecturas, no conviene insistir sin parar.
+INTENTO = os.path.join(LOCAL, 'intento.json')
+def leer(f):
+    try: return json.load(open(f))
+    except Exception: return {}
+
+def toca(ahora=None):
+    ahora = ahora or datetime.datetime.now()
+    if os.path.exists(os.path.join(LOCAL, 'forzar')): return True
+    domingo = (ahora - datetime.timedelta(days=(ahora.weekday() + 1) % 7)).replace(hour=21, minute=0, second=0, microsecond=0)
+    if domingo > ahora: domingo -= datetime.timedelta(days=7)
+    ultimo = leer(ESTADO).get('ultimo')
+    if ultimo and datetime.datetime.fromisoformat(ultimo) >= domingo: return False
+    it = leer(INTENTO)
+    if not it.get('n'): return True
+    espera = 50 * 60 if it['n'] <= 2 else 6 * 3600 - 600
+    return time.time() - it['ts'] >= espera
+
 if __name__ == '__main__':
-    main()
+    if '--toca' in sys.argv: sys.exit(0 if toca() else 1)
+    n = leer(INTENTO).get('n', 0) + 1
+    os.makedirs(LOCAL, exist_ok=True)
+    json.dump({'n': n, 'ts': time.time()}, open(INTENTO, 'w'))
+    try:
+        main()
+    except Exception as e:
+        # A la app solo va qué tipo de falla fue: sin rutas ni llaves.
+        codigo = getattr(e, 'code', None)
+        que = f'Firebase contestó {codigo}' if codigo else type(e).__name__
+        try: publicar({'error': que, 'errorTs': int(time.time() * 1000), 'intentos': n})
+        except Exception: pass
+        print(f'{type(e).__name__}: {e}'); sys.exit(1)
+    for f in (INTENTO, os.path.join(LOCAL, 'forzar')):
+        if os.path.exists(f): os.remove(f)

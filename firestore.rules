@@ -2,7 +2,8 @@ rules_version = '2';
 // ══════════════════════════════════════════════════════════════
 // EL HUERTO — Reglas Firestore v3 (identidad por persona)
 //
-// PUBLICADAS el 10-nov-2026. v3.2 (28-nov): el personal solo cambia lo que
+// PUBLICADAS el 10-nov-2026. v3.3 (2-dic): la cajera manda la foto de la
+// mercancía que llega (ticketsPend). v3.2 (28-nov): el personal solo cambia lo que
 // usa para vender, contar y cerrar (ventas sin tocar el dinero, existencias
 // sin tocar precios); borrar y editar recetas/productos es del dueño o la
 // gerente. Probado con el emulador entrando como cajera.
@@ -74,11 +75,11 @@ service cloud.firestore {
     // Doc de la pantalla a cliente y registro de migraciones
     match /sistema/{id} {
       allow read:  if request.auth != null;
-      // Los teléfonos que reciben avisos y el nombre de la marca: solo el dueño.
+      // Los teléfonos que reciben avisos, la marca y el estado del respaldo: solo el dueño.
       // La configuración del negocio (gasto base, metas, WhatsApp…): dueño o gerente.
       // Lo demás (metas del mes, pantalla, pedido de desechables, migraciones): el personal.
       allow write: if esStaff()
-        && (!(id in ['avisos', 'marca']) || esAdmin())
+        && (!(id in ['avisos', 'marca', 'respaldo']) || esAdmin())
         && (id != 'config' || esAdminOGerente());
     }
 
@@ -105,7 +106,19 @@ service cloud.firestore {
     match /recetas/{id}     { allow read: if esStaff(); allow write: if esJefe(); }
     match /subs/{id}        { allow read, write: if esJefe(); }
     match /pedidos/{id}     { allow read, write: if esJefe(); }
-    match /ticketsFotos/{id} { allow read, write: if esJefe(); }
+    match /ticketsFotos/{id} {
+      allow read, write: if esJefe();
+      // v3.3 (2-dic): la cajera sube la foto de lo que llegó (id "tp-…"); no
+      // puede verla después, cambiarla ni tocar la de otro gasto.
+      allow create: if esStaff() && id.matches('tp-[0-9]+-[0-9]');
+    }
+    // v3.3: mercancía que llegó, esperando a que el dueño la registre. Sin
+    // montos. La cajera la manda; aprobar o descartar es del dueño.
+    match /ticketsPend/{id} {
+      allow read: if esStaff();
+      allow create: if esAdmin() || (esStaff() && request.resource.data.estado == 'pendiente');
+      allow update, delete: if esAdmin();
+    }
 
     // ── Solo el dueño ──
     match /nomPagos/{id}  { allow read, write: if esAdmin(); }
@@ -159,10 +172,10 @@ service cloud.firestore {
       // v3.2: el personal crea y actualiza; borrar es solo del dueño o la gerente
       allow create, update: if esStaff()
         && !(col in ['nomPagos','gastos','usuarios','auditLog','fondoAhorro','sueldos','cortes','extras','kpiCaptura','provDir','ordenesCompra','empleados','productos','sistema',
-                     'ventas','inventario','recetas','subs','pedidos','ticketsFotos','prepedidos']);
+                     'ventas','inventario','recetas','subs','pedidos','ticketsFotos','ticketsPend','prepedidos']);
       allow delete: if esJefe()
         && !(col in ['nomPagos','gastos','usuarios','auditLog','fondoAhorro','sueldos','cortes','extras','kpiCaptura','provDir','ordenesCompra','empleados','productos','sistema',
-                     'ventas','inventario','recetas','subs','pedidos','ticketsFotos','prepedidos']);
+                     'ventas','inventario','recetas','subs','pedidos','ticketsFotos','ticketsPend','prepedidos']);
     }
   }
 }

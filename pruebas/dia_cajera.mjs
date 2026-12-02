@@ -202,11 +202,54 @@ async function main() {
     return r && !r.franja && !r.pregunta && r.acceso === 'flex';
   });
 
+  await paso('Vuelve a entrar y el botón de mercancía manda la foto', async () => {
+    await js(`openEmpPIN(2002); document.getElementById('pin-input').value=${JSON.stringify(CUENTAS['2002'].clave)}; checkPIN();`);
+    if (!(await esperar(`document.getElementById('sess-name')?.textContent==='Claudia'&&document.getElementById('lock-screen')?.style.display!=='flex'`, 20000))) return false;
+    await pausa(2500);
+    const r = await js(`${AYUDA}
+      go('inventario'); await pausa(1500);
+      const b=btn('Llegó mercancía',document.getElementById('inv-content')); if(!b) return 'sin botón';
+      b.click(); await pausa(400);
+      const cv=document.createElement('canvas'); cv.width=900; cv.height=1400; const x=cv.getContext('2d'); x.fillStyle='#fff'; x.fillRect(0,0,900,1400); x.fillStyle='#000'; x.font='40px sans-serif'; x.fillText('PRUEBA Fresa 2 kg $120',60,200);
+      const blob=await new Promise(r=>cv.toBlob(r,'image/jpeg',0.9));
+      await tpFotos([new File([blob],'ticket.jpg',{type:'image/jpeg'})]); await pausa(600);
+      const m=document.getElementById('tp-modal');
+      poner(m.querySelector('input[list]'),'Reyes Ramiro');
+      btn('Mandar',m).click(); await pausa(500);
+      const bloqueo=!!document.querySelector('#tp-env');   // sin decir si llegó todo, no se manda
+      btn('Sí, todo',m).click(); await pausa(300); btn('Mandar',m).click(); await pausa(3000);
+      const fin=/Listo, ya se mandó/.test(m.innerText); if(fin) btn('Listo',m).click();
+      return bloqueo&&fin?'ok':'bloqueo='+bloqueo+' fin='+fin+' '+m.innerText.slice(0,120);`);
+    if (r !== 'ok') throw new Error(r);
+    const t = (await fsq('ticketsPend'));
+    return t.length === 1 && val(t[0], 'quien') === 'Claudia' && val(t[0], 'estado') === 'pendiente';
+  });
+  await paso('Cobra $100 después del cierre: avisa una vez, la marca y pide cerrar otra vez', async () => {
+    const r = await js(`${AYUDA}
+      window.__avisos=[]; window.confirm=m=>{window.__avisos.push(m);return true;};
+      go('pos'); await pausa(1200);
+      const franja0=document.getElementById('pos-cerrada'); if(!vis(franja0)) return 'sin franja';
+      const tile=[...document.querySelectorAll('.pitem')].find(p=>vis(p)&&p.innerText.includes('Panini Jamón Serrano')); tile.click(); await pausa(700);
+      for(let i=0;i<3;i++){ const s=btn('Siguiente'); if(s){ s.click(); await pausa(500); } }
+      const chip=btn('Chipotle'); if(chip){ chip.click(); await pausa(200); }
+      const ag=btn('Agregar'); if(ag){ ag.click(); await pausa(700); }
+      abrirCobro(); await pausa(800);
+      const quien=[...document.querySelectorAll('button')].find(b=>vis(b)&&/Claudia/.test(b.innerText)&&b.closest('.modal-bg')); if(quien){ quien.click(); await pausa(800); }
+      const m=modal('Cobro en Efectivo'); if(!m) return 'sin cobro';
+      const nom=[...m.querySelectorAll('input')].find(i=>vis(i)&&/quién/i.test(i.placeholder||'')); if(nom) poner(nom,'Después del cierre');
+      btn('$100',m).click(); await pausa(400); btn('Confirmar Cobro',m).click(); await pausa(3500);
+      go('pos'); await pausa(900);
+      return {avisos:window.__avisos.filter(x=>/ya se cerró/.test(x)).length, franja:document.getElementById('pos-cerrada').innerText, rec:document.getElementById('recordar-cierre')?.innerText||''};`);
+    if (typeof r === 'string') throw new Error(r);
+    if (!(r.avisos === 1 && /1 venta después/.test(r.franja) && /después del cierre/.test(r.rec))) throw new Error(JSON.stringify(r));
+    const v = (await fsq('ventas')).filter(x => val(x, 'trasCorte'));
+    return v.length === 1 && val(v[0], 'cliente') === 'Después del cierre';
+  });
   // ── Lo que quedó en el emulador ──
   const ventas = (await fsq('ventas')).filter(v => val(v, 'vendedorNombre') === 'Claudia' && !val(v, 'anulada'));
   const cortes = await fsq('cortes'), retiros = await fsq('retiros'), mermas = await fsq('kpiCaptura'), conteos = await fsq('invDiario');
   const jamonDespues = await insumoPorNombre('Jamón serrano');
-  await paso('Emulador: 1 venta de Claudia', async () => ventas.length === 1);
+  await paso('Emulador: 2 ventas de Claudia, 1 después del cierre', async () => ventas.length === 2 && ventas.filter(v => val(v, 'trasCorte')).length === 1);
   await paso('Emulador: 1 cierre cuadrado de Claudia', async () => cortes.length === 1 && val(cortes[0], 'realizadoPor') === 'Claudia' && Number(val(cortes[0], 'diferencia')) === 0);
   await paso('Emulador: apertura y salida de efectivo', async () => retiros.length === 2);
   await paso('Emulador: merma y conteo guardados', async () => mermas.length === 1 && conteos.length >= 1);

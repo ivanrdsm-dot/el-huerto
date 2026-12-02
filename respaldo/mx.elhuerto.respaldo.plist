@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!-- Respaldo semanal de El Huerto: domingo 9 pm. Si la Mac está dormida,
-     corre al despertar. Instalar: cp a ~/Library/LaunchAgents y
+<!-- Respaldo semanal de El Huerto. Cada hora pregunta si ya toca (desde el
+     domingo 9 pm) y, si falló o la Mac estaba dormida, reintenta. Instalar:
+     cp a ~/Library/LaunchAgents y
      launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/mx.elhuerto.respaldo.plist -->
 <plist version="1.0"><dict>
   <key>Label</key><string>mx.elhuerto.respaldo</string>
@@ -10,9 +11,5 @@
     <string>/Users/ivancadavieeco/DESARROLLO/06 EL HUERTO/EL HUERTO/respaldo/respaldar.sh</string>
   </array>
   <key>EnvironmentVariables</key><dict><key>HUERTO_TOPE</key><string>15000</string></dict>
-  <key>StartCalendarInterval</key><dict>
-    <key>Weekday</key><integer>0</integer>
-    <key>Hour</key><integer>21</integer>
-    <key>Minute</key><integer>0</integer>
-  </dict>
+  <key>StartInterval</key><integer>3600</integer>
 </dict></plist>

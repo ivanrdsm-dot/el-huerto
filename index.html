@@ -1209,6 +1209,12 @@ nav{padding-top:env(safe-area-inset-top);}
     <div id="rc-body"></div>
   </div>
 </div>
+<div id="tp-modal" style="display:none;" class="modal-bg">
+  <div class="modal" style="max-width:480px;">
+    <div class="modal-head"><span class="modal-title"><svg class="ic" viewBox="0 0 24 24"><use href="#i-truck"/></svg> Llegó mercancía</span><button class="btn bs bxs" onclick="tpCerrar()" aria-label="Cerrar"><svg class="ic" viewBox="0 0 24 24"><use href="#i-x"/></svg></button></div>
+    <div id="tp-body"></div>
+  </div>
+</div>
 <div id="tk-modal" style="display:none;" class="modal-bg">
   <div class="modal" style="max-width:780px;">
     <div class="modal-head"><span class="modal-title"><svg class="ic" viewBox="0 0 24 24"><use href="#i-receipt"/></svg> Subir ticket</span><button class="btn bs bxs" onclick="tkCerrar()"><svg class="ic" viewBox="0 0 24 24"><use href="#i-x"/></svg></button></div>
@@ -1429,6 +1435,7 @@ nav{padding-top:env(safe-area-inset-top);}
     <div style="margin-top:10px;">
       <!-- Salud del negocio: los números que dicen si el modelo aguanta -->
       <div class="g4" style="margin-bottom:10px;" id="db-salud"></div>
+      <div class="card" id="db-respaldo" style="margin-bottom:10px;display:none;"></div>
       <div class="card" id="db-lecturas" style="margin-bottom:10px;display:none;"></div>
   <!-- Mes por mes desde la primera venta (Mes e Histórico) -->
   <div class="card" id="db-historico" style="display:none;margin-bottom:10px;"></div>
@@ -1645,6 +1652,8 @@ nav{padding-top:env(safe-area-inset-top);}
           <button class="btn bs bsm" onclick="go('historial')"><svg class="ic" viewBox="0 0 24 24"><use href="#i-list"/></svg> Ventas</button>
         </div>
         <div class="pos-cats" id="pcats"></div>
+        <!-- v16.14: la caja de hoy ya se cerró -->
+        <div id="pos-cerrada" style="display:none;margin-top:8px;background:color-mix(in srgb, var(--gold) 14%, var(--surface));border-left:4px solid var(--gold);border-radius:var(--rsm);padding:9px 12px;font-size:12.5px;font-weight:600;line-height:1.4;"></div>
         <!-- Aviso de caja sin apertura: visible hasta que se registre el fondo del día -->
         <div id="apertura-banner" style="display:none;margin-top:8px;background:color-mix(in srgb, var(--gold) 14%, var(--surface));border-left:4px solid var(--gold);border-radius:var(--rsm);padding:9px 12px;font-size:12.5px;font-weight:700;color:var(--goldd);cursor:pointer;" onclick="$('apertura-modal').style.display='flex';setTimeout(()=>$('apertura-monto')?.focus(),150);">
           Caja sin apertura — toca aquí para registrar con cuánto efectivo inicia el día
@@ -1825,6 +1834,7 @@ nav{padding-top:env(safe-area-inset-top);}
     <button class="btn bp bfull" onclick="guardarCierre()" style="padding:15px;font-size:16px;font-weight:800;">Guardar cierre</button>
     <button class="btn bs bfull" onclick="abrirMermaModal()" style="margin-top:8px;">Tiré algo hoy (registrar merma)</button>
   </div>
+  <div id="cierre-mercancia" style="max-width:520px;margin:12px auto 0;"></div>
   <!-- Lo que sale o se cambia durante el día: anotado, no es descuadre -->
   <div class="card" style="max-width:520px;margin:12px auto 0;">
     <div class="ct">Sacar o cambiar efectivo</div>
@@ -2067,6 +2077,7 @@ nav{padding-top:env(safe-area-inset-top);}
     </div>
     <button class="btn bp" onclick="tkAbrir()">Subir foto o PDF</button>
   </div>
+  <div id="g-tickets-pend"></div>
   <!-- KPIs semana/período -->
   <div class="g4" style="margin-bottom:10px;" id="g-kpis"></div>
   <div class="g2" style="gap:10px;">
@@ -3720,7 +3731,7 @@ let _unsubs=[];
 // porque de ahí salen los reportes. Ante cualquier duda, se baja completo:
 // solo se recorta cuando la sesión es, con certeza, de una empleada.
 // Ventas 35 días: los favoritos de la caja miran 21. Conteos 21: "ayer".
-const VENTANA_PERSONAL={ventas:35,invDiario:21};
+const VENTANA_PERSONAL={ventas:35,invDiario:21,ticketsPend:10};
 const GERENTES_CON_HISTORIA=[2006];   // Vale: sus KPIs sí ocupan la historia
 const sesionDePersonal=()=>typeof AUTH_PERFIL?.quien==='number'&&!GERENTES_CON_HISTORIA.includes(AUTH_PERFIL.quien);
 // 11-nov: abrir la app como dueño bajaba 25,800 documentos (12 mil de
@@ -3781,6 +3792,38 @@ setInterval(subirLecturas,15*60e3);
 document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='hidden'){ try{ localStorage.setItem('h5lectUlt',String(Date.now())); }catch(e){} subirLecturas(); } });
 function escucharLecturas(){
   _unsubs.push(onSnapshot(doc(db,'sistema','lecturas'),sn=>{ LECTURAS=sn.data()||null; },e=>console.warn('lecturas:',e?.code||e)));
+}
+// ══ RESPALDO DE LA MAC (v16.14 · 2-dic) ══ La Mac escribe aquí cómo le fue
+// (respaldo/respaldar.py). Si pasan más de 8 días sin uno bueno, Inicio avisa.
+let RESPALDO=null;
+const RESPALDO_MAX_DIAS=8;
+function escucharRespaldo(){
+  if(SESSION?.tipo!=='admin'&&AUTH_PERFIL?.rol!=='admin'&&AUTH_PERFIL?.quien!=='admin') return;
+  _unsubs.push(onSnapshot(doc(db,'sistema','respaldo'),sn=>{ RESPALDO=sn.data()||{}; if(READY) try{ scheduleRender(); }catch(e){} },e=>console.warn('respaldo:',e?.code||e)));
+}
+const diasDesdeTs=ts=>Math.floor((Date.now()-ts)/864e5);
+const haceTxt=ts=>{ const h=Math.floor((Date.now()-ts)/36e5), d=diasDesdeTs(ts);
+  return h<1?'hace unos minutos':h<24?`hace ${h} hora${h===1?'':'s'}`:`hace ${d} día${d===1?'':'s'}`; };
+// null = todavía no se sabe (no se avisa en falso)
+function respaldoEstado(){
+  if(!RESPALDO) return null;
+  if(!RESPALDO.ultimoTs) return {mal:!!RESPALDO.error,dias:null,error:RESPALDO.error||null,nunca:true};
+  const dias=diasDesdeTs(RESPALDO.ultimoTs);
+  return {mal:dias>=RESPALDO_MAX_DIAS,dias,error:RESPALDO.error||null,nunca:false};
+}
+function renderDbRespaldo(){
+  const el=$('db-respaldo'); if(!el) return;
+  const R=respaldoEstado();
+  if(SESSION?.tipo!=='admin'||!R||(R.nunca&&!R.error)){ el.style.display='none'; return; }
+  const color=R.mal?'var(--red)':R.error?'var(--gold)':'var(--accent)';
+  el.style.display='';
+  el.innerHTML=`<div class="sh"><span class="ct" style="margin-bottom:0;">Último respaldo</span>
+      <span style="font-size:13.5px;font-weight:650;color:${color};">${R.nunca?'ninguno':haceTxt(RESPALDO.ultimoTs)}</span></div>
+    <div style="font-size:12.5px;color:var(--text2);line-height:1.5;margin-top:6px;">
+      ${R.nunca?'':`${new Date(RESPALDO.ultimoTs).toLocaleString('es-MX',{weekday:'long',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})} · ${Number(RESPALDO.docs||0).toLocaleString('es-MX')} datos guardados y revisados. `}
+      Tu Mac lo hace cada domingo a las 9 pm en Documentos, carpeta El Huerto - Respaldos. Si está apagada, lo hace al encenderla.
+      ${RESPALDO.pendiente?.length?'<br>La historia vieja se completa poco a poco, un pedazo cada semana.':''}
+      ${R.error?`<br><span style="color:${color};font-weight:600;">El último intento falló (${esc(R.error)})${RESPALDO.errorTs?', '+haceTxt(RESPALDO.errorTs):''}. Se vuelve a intentar solo.</span>`:''}</div>`;
 }
 // Lecturas de un día: lo real de Google si ya llegó, si no la estimación
 function lecturasDia(dia){
@@ -4012,7 +4055,7 @@ function listenAll(){
   // Con el menú QR repartido en toda la universidad eso dejaba de ser
   // teórico. Cada modo baja solo lo suyo y ninguno migra nada.
   // ══════════════════════════════════════════════════════════════
-  const TODAS=['caja','gastos','pedidos','subs','inventario','nomPagos','ventas','productos','empleados','recetas','retiros','extras','checkins','cortes','kpiCaptura','invDiario','auditLog','provDir','ordenesCompra','lealtad','prepedidos','usuarios','fondoAhorro','sueldos','recepciones'];
+  const TODAS=['caja','gastos','pedidos','subs','inventario','nomPagos','ventas','productos','empleados','recetas','retiros','extras','checkins','cortes','kpiCaptura','invDiario','auditLog','provDir','ordenesCompra','lealtad','prepedidos','usuarios','fondoAhorro','sueldos','recepciones','ticketsPend'];
   const publico = MODO_MENU || MODO_PANTALLA || !!_tarjetaCode;
   const cols = MODO_PANTALLA ? []
     : MODO_MENU ? ['productos']
@@ -4081,7 +4124,7 @@ function listenAll(){
   // el pedido conjunto de desechables solo el personal.
   // v16.09: va DESPUÉS del if/else de arriba (en v16.02 quedó en medio y
   // le robó el else: el archivo solo se reiniciaba en la vista pública).
-  escucharMarca(); escucharConfig(); if(!publico){ escucharPedidoDesechables(); escucharLecturas(); }
+  escucharMarca(); escucharConfig(); if(!publico){ escucharPedidoDesechables(); escucharLecturas(); escucharRespaldo(); }
 }
 // ── Colecciones que se cayeron: se dice en voz alta ──────────
 // Un dato que no se pudo leer NO es un dato en cero. Mientras alguna
@@ -10801,7 +10844,8 @@ function faltaCierreHoy(){
   const td=today();
   if(esDiaDescanso(td)&&!(MODO_PRUEBA&&window.__pruebaDiaHabil)) return false;
   if(!D.ventas.some(v=>v.fecha===td&&!v.anulada)) return false;
-  return !D.caja.find(c=>c.fecha===td)?.corteHora;
+  if(!D.caja.find(c=>c.fecha===td)?.corteHora) return true;
+  return ventasTrasCorte(td).ef>0;   // v16.14: entró efectivo después de cerrar
 }
 function pintarRecordatorioCierre(){
   let el=document.getElementById('recordar-cierre');
@@ -10811,16 +10855,18 @@ function pintarRecordatorioCierre(){
     el=document.createElement('div'); el.id='recordar-cierre';
     el.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(74px + env(safe-area-inset-bottom));z-index:450;display:flex;align-items:center;gap:10px;'
       +'background:var(--surface);color:var(--text);box-shadow:var(--sh2);border-left:4px solid var(--gold);border-radius:12px;padding:9px 10px 9px 14px;max-width:calc(100% - 24px);font-size:13.5px;font-weight:600;';
-    el.innerHTML='<span>Antes de irte: haz el cierre de caja</span><button class="btn bp bsm" onclick="go(\'cierre\')">Hacer el cierre</button>';
+    el.innerHTML='<span></span><button class="btn bp bsm" onclick="go(\'cierre\')">Hacer el cierre</button>';
     document.body.appendChild(el);
   }
+  const otra=ventasTrasCorte(today());
+  el.firstElementChild.textContent=otra.n?`Entraron ${fmt(otra.ef)} en efectivo después del cierre: hazlo otra vez`:'Antes de irte: haz el cierre de caja';
 }
 function preguntarCierre(accion){
   return new Promise(res=>{
     const bg=document.createElement('div'); bg.className='modal-bg'; bg.style.display='flex';
     bg.innerHTML=`<div class="modal" style="max-width:420px;">
       <div class="modal-head"><span class="modal-title">Falta el cierre de hoy</span></div>
-      <p style="font-size:13.5px;color:var(--text2);margin:0 0 14px;">Hoy hubo ventas y todavía no se guarda el cierre de caja. Sin cierre no se sabe si cuadró el efectivo.</p>
+      <p style="font-size:13.5px;color:var(--text2);margin:0 0 14px;">${ventasTrasCorte(today()).n?`Después del cierre entraron ${fmt(ventasTrasCorte(today()).ef)} en efectivo. Hay que hacer el cierre otra vez para que cuadre.`:'Hoy hubo ventas y todavía no se guarda el cierre de caja. Sin cierre no se sabe si cuadró el efectivo.'}</p>
       <div style="display:flex;flex-direction:column;gap:8px;">
         <button class="btn bp bfull" data-r="cierre">Hacer el cierre ahora</button>
         <button class="btn bs bfull" data-r="otra">Otra persona va a cerrar · ${esc(accion)}</button>
@@ -11703,6 +11749,7 @@ function renderPOS(){
   // Aviso hasta que exista el fondo de apertura del día
   const ab=$('apertura-banner');
   if(ab) ab.style.display=D.retiros.find(r=>r.fecha===today()&&r.tipo==='fondo')?'none':'';
+  try{ pintarCajaCerrada(); }catch(e){}
   // Estado de la comandera siempre a la vista
   if(typeof btEstadoUI==='function') btEstadoUI();
   const q=($('pos-q')?.value||'').toLowerCase();
@@ -12341,6 +12388,8 @@ window.mcFoto=async inp=>{
   catch(e){ toast('No se pudo leer la foto',2500,'warn'); }
 };
 window.verFotoTicket=async gastoId=>{
+  const gt=D.gastos.find(x=>x.id===gastoId);
+  if(gt?.fotoTp){ D.ticketsPend=D.ticketsPend||[]; if(!D.ticketsPend.some(t=>t.id===gt.fotoTp)) D.ticketsPend.push({id:gt.fotoTp,nFotos:gt.fotoTpN||1,prov:gt.prov,fecha:gt.fecha,estado:'registrado'}); tpVer(gt.fotoTp); return; }
   try{
     const snap=await getDoc(docRef('ticketsFotos',gastoId));
     const d=snap.exists()?snap.data():null;
@@ -13930,6 +13979,8 @@ const firmaCobro=(total,metodo,pagos)=>order.map(o=>`${o.id}x${o.qty||1}|${(o.pr
 // Las dos guardas que piden confirmación. false = la cajera se arrepintió.
 // Con Point se preguntan ANTES de mandar a la terminal (cobrarConPoint).
 function guardasCobro(fechaVenta,firma,total){
+  // ── Guarda 0: la caja de hoy ya se cerró (v16.14) ──
+  if(fechaVenta===today()&&!avisoCajaCerrada()) return false;
   // ── Guarda 1: día de descanso ──
   // El Huerto abre lunes a viernes. Una venta con fecha de sábado o
   // domingo siempre fue un error de captura (hubo una del 7-mar-2026
@@ -14026,6 +14077,8 @@ async function cobrar(metodo,recibido=0,pagos=null,extra=null){
     // Ahora: si falla, el carrito se mantiene y la cajera puede reintentar.
     venta.tsCreacion=orderStartedAt||tid; // cuándo empezó la orden (primer producto)
     venta.tsCobro=Date.now(); // cuándo se cobró
+    const _cierreHoy=!esRetroactiva?cierreDe(fechaVenta):null;
+    if(_cierreHoy) venta.trasCorte=_cierreHoy.hora;   // se vendió con la caja ya cerrada
     // KDS: la venta nace como orden activa (timer corre desde el cobro)
     venta.prep={estado:'cobrada',hist:[{e:'cobrada',ts:venta.tsCobro,por:activeVend?.nombre||'—'}]};
     venta.cliente=$('op-cliente')?.value?.trim()||null;
@@ -14065,6 +14118,8 @@ async function cobrar(metodo,recibido=0,pagos=null,extra=null){
     }
     // Inventario es secundario — si falla no debe bloquear la venta
     try{await descontarInventario(venta.items);}catch(invErr){console.warn('Inv:',invErr);}
+    if(venta.trasCorte&&SESSION?.tipo==='emp') avisarDueno(`Venta después del cierre: ${fmt(venta.total)}`,
+      `${venta.vendedorNombre} cobró ${etiquetaPago(venta)} a las ${venta.hora}; la caja se cerró a las ${venta.trasCorte}.`,'tras-corte');
     printTicket(venta,true);
     // Comanda a cocina: automática, directa por Bluetooth (sin diálogo)
     if(CFG.comandaAuto!==false) printComanda(venta);
@@ -15361,7 +15416,7 @@ function renderDenomCaja(){
   // Robo hormiga: un faltante chico no dice nada, muchos juntos sí
   const hace30=localDate(new Date(Date.now()-30*864e5));
   const porQuien={};
-  for(const x of D.cortes.filter(x=>x.fecha>=hace30)){
+  for(const x of cortesFinales().filter(x=>x.fecha>=hace30)){
     const q=x.cerroNombres?.[0]||x.realizadoPor||'—';
     const y=(porQuien[q]??={n:0,falta:0,sobra:0,veces:0});
     y.n++;
@@ -15415,6 +15470,7 @@ function renderCierre(){
   const hoy=D.caja.find(c=>c.fecha===today());
   if($('cierre-estado')) $('cierre-estado').innerHTML=hoy?.corteHora
     ?`<div style="font-size:13.5px;color:var(--teal);font-weight:600;margin-bottom:10px;">Último cierre guardado a las ${esc(hoy.corteHora)}</div>`:'';
+  if($('cierre-mercancia')) $('cierre-mercancia').innerHTML=SESSION?.tipo==='emp'?tpBotonHtml():'';
   const p=conteoPendienteHoy(), box=$('cierre-conteo');
   if(box){ box.style.display=p?'':'none'; if(p&&$('cierre-conteo-txt')) $('cierre-conteo-txt').textContent=`${p.faltan} de ${p.total} artículos sin contar · toca para ir a contar`; }
 }
@@ -15622,7 +15678,7 @@ function renderCaja(){
   const ss=$('css'); if(ss){const pv=ss.value;ss.innerHTML='<option value="">— No —</option>'+D.subs.filter(s=>s.activo).map(s=>`<option value="${s.id}">${s.nombre}</option>`).join('');if(pv)ss.value=pv;}
 
   // Strip semanal — usa calcDia para consistencia total
-  const weekData=wd.map(d=>({fecha:d,...calcDia(d),corte:D.cortes.find(c=>c.fecha===d)}));
+  const weekData=wd.map(d=>({fecha:d,...calcDia(d),corte:corteFinal(d)}));
   if($('caja-wstrip'))$('caja-wstrip').innerHTML='<div class="ct">Semana</div><div class="wstrip">'+weekData.map((dd,i)=>{
     const tiene=dd.count>0; const it=dd.fecha===td;
     return `<div class="wday ${it?'today':''} ${tiene?'has':''}" onclick="prefill('${dd.fecha}')">
@@ -15733,6 +15789,9 @@ function renderCorteInfo(){
         </div>
         <div class="sr" style="font-size:11.5px;"><span>Ventas: ${fmt(c.ventasTotal)}</span><span>Esperado: ${fmt(c.esperado)}</span><span>Contado: ${fmt(c.contado)}</span></div>
         ${c.tcReal>0?`<div class="sr" style="font-size:11.5px;color:var(--text2);"><span>TC sistema: ${fmt(c.ventasTc)}</span><span>TC terminal: ${fmt(c.tcReal)}</span><span class="${c.tcDiff>=0?'ag':'ar'}">${c.tcDiff>=0?'+':''}${fmt(c.tcDiff)}</span></div>`:''}
+        ${(()=>{ if(corteFinal(c.fecha)?.id!==c.id) return `<div style="font-size:11.5px;color:var(--text3);margin-top:3px;">Se volvió a cerrar más tarde: vale el otro corte</div>`;
+          const T=ventasTrasCorte(c.fecha); if(!T.n) return '';
+          return `<div style="font-size:11.5px;font-weight:600;color:var(--gold);margin-top:3px;">Después del cierre: ${T.n} venta${T.n===1?'':'s'} por ${fmt(T.total)} (${[T.ef>0?`efectivo ${fmt(T.ef)}`:'',T.tc>0?`tarjeta ${fmt(T.tc)}`:''].filter(Boolean).join(' · ')}) · ${T.ventas.map(v=>esc(v.hora||'')).join(', ')}</div>`; })()}
         ${c.realizadoPor?`<div style="font-size:10.5px;color:var(--text3);margin-top:3px;">Por: ${c.realizadoPor}</div>`:''}
         ${c.nota?`<div style="font-size:10.5px;color:var(--text3);">Nota: ${esc(c.nota)}</div>`:''}
         ${c.ciego?`<div style="font-size:10.5px;color:var(--text3);">Conteo a ciegas</div>`:''}
@@ -15881,6 +15940,41 @@ window.actualizarProgresoCorte=()=>{
 };
 
 // Una sola forma de armar el corte, lo capture el dueño o la cajera a ciegas
+// ══ VENTAS DESPUÉS DEL CIERRE (v16.14 · 2-dic) ══
+// El 1-dic se cerró a las 14:21 y se vendieron 2 cafés más con tarjeta.
+// El cierre vigente de un día es el ÚLTIMO (si se cerró dos veces, el
+// segundo cuenta el día completo: sumar los dos duplicaba propinas).
+const corteFinal=f=>D.cortes.reduce((u,c)=>c.fecha===f&&(!u||c.id>u.id)?c:u,null);
+const cortesFinales=()=>Object.values(D.cortes.reduce((o,c)=>{ if(!o[c.fecha]||c.id>o[c.fecha].id) o[c.fecha]=c; return o; },{}));
+// Vale para la cajera (no lee cortes): la caja del día guarda cuándo se cerró
+function cierreDe(f){
+  const c=corteFinal(f); if(c) return {ts:c.id,hora:c.hora||''};
+  const k=D.caja.find(x=>x.fecha===f);
+  return k?.corteHora&&k.corteId?{ts:Number(k.corteId),hora:k.corteHora}:null;
+}
+function ventasTrasCorte(f){
+  const c=cierreDe(f), vacio={n:0,total:0,ef:0,tc:0,ventas:[],hora:c?.hora||''};
+  if(!c||!(c.ts>1e12)) return vacio;
+  // Solo lo cobrado ESE día: una venta capturada después con fecha pasada no cuenta
+  const vs=D.ventas.filter(v=>v.fecha===f&&!v.anulada&&(v.tsCobro||v.id)>c.ts&&localDate(new Date(v.tsCobro||v.id))===f);
+  return {n:vs.length,total:r2(vs.reduce((a,v)=>a+(v.total||0),0)),ef:r2(sumaEf(vs)),tc:r2(sumaTc(vs)),ventas:vs,hora:c.hora};
+}
+// Antes de cobrar, una vez por cierre y por aparato
+function avisoCajaCerrada(){
+  const c=cierreDe(today()); if(!c) return true;
+  const k='h5trasCorte-'+c.ts;
+  try{ if(localStorage.getItem(k)) return true; }catch(e){}
+  if(!confirm(`La caja ya se cerró hoy a las ${c.hora}.\n\nSi es una venta real, acepta y cobra normal. Queda marcada como "después del cierre" y le llega al dueño. Si cobras en efectivo, al terminar haz el cierre otra vez.\n\n¿Cobrar?`)) return false;
+  try{ localStorage.setItem(k,'1'); }catch(e){}
+  return true;
+}
+function pintarCajaCerrada(){
+  const el=$('pos-cerrada'); if(!el) return;
+  const c=cierreDe(today()); if(!c){ el.style.display='none'; return; }
+  const T=ventasTrasCorte(today());
+  el.style.display='';
+  el.innerHTML=`La caja se cerró a las ${esc(c.hora)}.${T.n?` ${T.n} venta${T.n===1?'':'s'} después: ${fmt(T.total)}${T.ef>0?`, ${fmt(T.ef)} en efectivo. Haz el cierre otra vez al terminar.`:' con tarjeta.'}`:' Lo que cobres ahora queda aparte.'}`;
+}
 function armarCorte({td,contado,tcReal,propinas,nota,denomContado,cerroNombres,cerroE1,cerroE2,realizadoPor,ciego}){
   const ventasHoy=D.ventas.filter(v=>v.fecha===td&&!v.anulada);
   const vEf=sumaEf(ventasHoy);
@@ -16347,6 +16441,11 @@ window.tkLeer=async()=>{
       cat:TK_CATS.includes(cat)?cat:'proveedor',total:tkNum(d.total),esFactura:!!d.es_factura,yaContado:false,
       notas:`Leído de foto${d.folio?` · ${d.es_factura?'factura':'ticket'} ${d.folio}`:''}${d.hora?` · ${d.fecha?d.fecha.slice(8,10)+'/'+d.fecha.slice(5,7)+' ':''}${d.hora}`:''}.`};
     TK.avisos=(d.avisos||[]).filter(Boolean);
+    if(TK.pend){
+      if(!TK.cab.prov&&TK.pend.prov){ TK.cab.prov=provCanonico(TK.pend.prov); const pc=provCategoria(TK.cab.prov); if(pc&&TK_CATS.includes(pc)) TK.cab.cat=pc; }
+      TK.cab.notas+=` Foto de ${TK.pend.quien}, ${TK.pend.fecha} ${TK.pend.hora||''}.`;
+      if(TK.pend.completo===false) TK.avisos.unshift(`${TK.pend.quien} dice que faltó: ${TK.pend.falto}. Deja el ticket como está; al registrarlo queda por recibir y ahí se descuenta lo que no llegó.`);
+    }
     TK.filas=(d.partidas||[]).map(p=>{
       const inv=tkInv(p.art_id);
       return {c:p.descripcion||'',art:inv?String(inv.id):'',q:inv?tkNum(p.cantidad_inv):tkNum(p.cantidad_ticket)||1,
@@ -16456,9 +16555,10 @@ function tkRender(){
       <div class="tk-num">$<input type="number" step="0.01" value="${f.i}" oninput="tkFila(${k},'i',this.value)"></div>
       <button class="btn bs bxs" onclick="tkQuitarFila(${k})" title="Quitar renglón"><svg class="ic" viewBox="0 0 24 24"><use href="#i-x"/></svg></button>
       <div class="tk-info" id="tk-info-${k}">${tkInfo(f,k)}</div></div>`;}).join('')}
-    <label style="display:flex;align-items:flex-start;gap:8px;font-size:12.5px;color:var(--text2);margin:10px 0;cursor:pointer;line-height:1.4;">
+    ${TK.pend?`<div style="font-size:12.5px;color:var(--text2);margin:10px 0;line-height:1.45;">Llegó el ${fmtFecha(TK.pend.fecha)} a las ${esc(TK.pend.hora||'')}. El sistema sabe qué se contó después de esa hora: eso no se suma dos veces.</div>`
+    :`<label style="display:flex;align-items:flex-start;gap:8px;font-size:12.5px;color:var(--text2);margin:10px 0;cursor:pointer;line-height:1.4;">
       <input type="checkbox" style="width:auto;margin:2px 0 0;" ${c.yaContado?'checked':''} onchange="tkCab('yaContado',this.checked)">
-      El conteo del inventario de ese día ya incluía esta mercancía</label>
+      El conteo del inventario de ese día ya incluía esta mercancía</label>`}
     <div id="tk-tot" style="border-top:1px solid var(--border);padding-top:10px;margin-bottom:10px;"></div>
     <div style="display:flex;gap:8px;"><button class="btn bs" onclick="tkVolver()">Volver a las fotos</button>
       <button class="btn bp" style="flex:1" id="tk-reg" onclick="tkRegistrar()">Registrar compra</button></div>`;
@@ -16482,14 +16582,17 @@ window.tkRegistrar=async()=>{
     const ticket=tkTicketId();
     const p=filas.map(f=>{
       const inv=tkInv(f.art);
-      return inv?[f.c.trim()||inv.nombre,inv.nombre,tkNum(f.q),inv.unit,r2(tkNum(f.i)),...(f.sinPrecio?[{sinPrecio:true}]:[])]
+      return inv?[f.c.trim()||inv.nombre,inv.nombre,tkNum(f.q),inv.unit,r2(tkNum(f.i)),...((f.sinPrecio||(TK.pend&&!tpYaContado(TK.pend,inv)))?[{...(f.sinPrecio?{sinPrecio:true}:{}),...(TK.pend&&!tpYaContado(TK.pend,inv)?{noContado:true}:{})}]:[])]
                 :[f.c.trim()||'Sin descripción',null,f.qt||tkNum(f.q)||1,f.ut||'pz',r2(tkNum(f.i))];
     });
     const g={ticket,prov:c.prov.trim(),cat:c.cat,metodo:c.metodo,fecha:c.fecha,...(c.fechaTicket&&c.fechaTicket!==c.fecha?{fechaTicket:c.fechaTicket}:{}),
-      llegada:c.fechaTicket||c.fecha,yaContado:!!c.yaContado,notas:c.notas.trim(),
-      extra:{origen:'foto',...(c.esFactura&&c.folio?{factura:c.folio}:{})},p};
+      llegada:TK.pend?TK.pend.fecha:(c.fechaTicket||c.fecha),yaContado:TK.pend?true:!!c.yaContado,notas:c.notas.trim(),
+      // La cajera ya dijo que llegó todo: no se le vuelve a pedir que lo reciba
+      ...(TK.pend&&TK.pend.completo!==false?{sinRecepcion:true}:{}),
+      extra:{origen:'foto',...(TK.pend?{foto:true,fotoTp:TK.pend.id,fotoTpN:TK.pend.nFotos||1,llegoCon:TK.pend.quien}:{}),...(c.esFactura&&c.folio?{factura:c.folio}:{})},p};
     const {precios,hechos}=await registrarLote([g]);
     logAudit('compras_registradas',{lote:'ticket leído de foto',ticket,precios,inventario:hechos,monto:suma});
+    if(TK.pend) await tpMarcar(TK.pend.id,{estado:'registrado',ticket,cerradoTs:Date.now()});
     TK.resultado={prov:g.prov,monto:suma,fecha:c.fecha,precios,hechos};
     TK.paso='listo'; tkRender();
     if(typeof renderGastos==='function') setTimeout(()=>{try{renderGastos();}catch(e){}},600);
@@ -16499,6 +16602,143 @@ window.tkRegistrar=async()=>{
   }
 };
 window.tkNum=tkNum;
+// ══ LLEGÓ MERCANCÍA: LA FOTO LA TOMA LA CAJERA (v16.14 · 2-dic) ══
+// Del 10-nov al 1-dic no se registró una sola compra: subir el ticket le
+// tocaba solo al dueño. Ahora la cajera toma la foto cuando llega y el
+// dueño la aprueba en Gastos. La cajera nunca ve montos leídos ni puede
+// registrar el gasto: solo deja la foto en `ticketsPend` (datos) y
+// `ticketsFotos/tp-…` (imagen, que ni ella puede volver a abrir).
+const tpPendientes=()=>(D.ticketsPend||[]).filter(t=>t.estado==='pendiente').sort((a,b)=>(a.ts||0)-(b.ts||0));
+let TP=null;
+window.tpAbrir=()=>{ TP={fotos:[],prov:'',completo:null,falto:'',contado:false}; tpRender(); $('tp-modal').style.display='flex'; };
+window.tpCerrar=()=>{ if(TP?.fotos.length&&!TP.enviado&&!confirm('¿Cerrar sin mandar la foto?')) return; TP=null; $('tp-modal').style.display='none'; };
+window.tpFotos=async files=>{
+  for(const f of [...files]){
+    if(!TP) return;
+    if(TP.fotos.length>=3){ toast('Máximo 3 fotos',2500,'warn'); break; }
+    // 1800 px para que se lean los renglones; el documento no pasa de 900 KB
+    try{ TP.fotos.push(await comprimirFoto(f,1800,0.75)); }catch(e){ toast('No se pudo abrir esa foto. Intenta tomarla otra vez.',3500,'err'); }
+  }
+  tpRender();
+};
+window.tpQuitar=k=>{ TP.fotos.splice(k,1); tpRender(); };
+window.tpSet=(k,v)=>{ TP[k]=v; if(k==='completo') tpRender(); };
+function tpRender(){
+  const b=$('tp-body'); if(!b||!TP) return;
+  if(TP.enviado){
+    b.innerHTML=`<div style="font-size:16px;font-weight:600;margin-bottom:6px;">Listo, ya se mandó</div>
+      <div style="font-size:13.5px;color:var(--text2);line-height:1.5;margin-bottom:12px;">El dueño lo revisa y la mercancía entra al inventario cuando lo apruebe. Guarda el ticket de papel.</div>
+      <div style="display:flex;gap:8px;"><button class="btn bp" style="flex:1" onclick="tpAbrir()">Mandar otro</button><button class="btn bs" onclick="tpCerrar()">Listo</button></div>`;
+    return;
+  }
+  const op=(v,t)=>`<button class="btn ${TP.completo===v?'bp':'bs'}" style="flex:1" onclick="tpSet('completo',${v})">${t}</button>`;
+  b.innerHTML=`
+    <label class="btn bs bfull" style="cursor:pointer;justify-content:center;${TP.enviando?'pointer-events:none;opacity:.5;':''}">
+      ${TP.fotos.length?'Agregar otra foto':'Tomar foto del ticket'}<input type="file" accept="image/*" multiple style="display:none" onchange="tpFotos(this.files);this.value=''"></label>
+    <div style="font-size:12.5px;color:var(--text2);margin-top:6px;">Que se lean todos los renglones. Si es largo, toma 2 o 3 fotos de arriba hacia abajo.</div>
+    <div class="tk-thumbs">${TP.fotos.map((d,k)=>`<div><img src="${d}" alt="Foto ${k+1} del ticket"><button class="btn bs bxs" aria-label="Quitar foto" onclick="tpQuitar(${k})"><svg class="ic" viewBox="0 0 24 24"><use href="#i-x"/></svg></button></div>`).join('')}</div>
+    <div class="fg"><label>¿De quién es? (si sabes)</label><input list="tp-provs" maxlength="60" value="${esc(TP.prov)}" oninput="tpSet('prov',this.value)" placeholder="Ej. Costco, fruta, La Molinera">
+      <datalist id="tp-provs">${PROVEEDORES.map(p=>`<option value="${esc(p.n)}"></option>`).join('')}</datalist></div>
+    <div style="font-size:12.5px;font-weight:600;margin:10px 0 6px;">¿Llegó todo lo que dice el ticket?</div>
+    <div style="display:flex;gap:8px;">${op(true,'Sí, todo')}${op(false,'No, faltó algo')}</div>
+    ${TP.completo===false?`<div class="fg" style="margin-top:8px;"><label>¿Qué faltó?</label><input maxlength="160" value="${esc(TP.falto)}" oninput="tpSet('falto',this.value)" placeholder="Ej. faltaron 2 kg de fresa"></div>`:''}
+    <label style="display:flex;align-items:flex-start;gap:8px;font-size:12.5px;color:var(--text2);margin:12px 0;cursor:pointer;line-height:1.4;">
+      <input type="checkbox" style="width:auto;margin:2px 0 0;" ${TP.contado?'checked':''} onchange="tpSet('contado',this.checked)"> Ya la conté hoy en el inventario</label>
+    <button class="btn bp bfull" id="tp-env" style="${!TP.fotos.length||TP.enviando?'opacity:.45;':''}" onclick="tpEnviar()" ${!TP.fotos.length||TP.enviando?'disabled':''}>${TP.enviando?'Mandando…':'Mandar'}</button>`;
+}
+window.tpEnviar=async()=>{
+  if(!TP?.fotos.length||TP.enviando) return;
+  if(TP.completo==null){ toast('Dinos si llegó todo',2500,'warn'); return; }
+  if(TP.completo===false&&TP.falto.trim().length<3){ toast('Escribe qué faltó',2500,'warn'); return; }
+  TP.enviando=true; tpRender();
+  const id=Date.now(), quien=SESSION?.nombre||'—';
+  const doc_={id,fecha:today(),hora:new Date().toTimeString().slice(0,5),ts:id,quien,quienId:SESSION?.id||0,prov:TP.prov.trim(),
+    completo:TP.completo,falto:TP.completo?'':TP.falto.trim(),contado:!!TP.contado,nFotos:TP.fotos.length,estado:'pendiente'};
+  let via;
+  try{
+    // Todo o nada: si una foto no se guarda, tampoco queda el aviso a medias
+    const lote=writeBatch(db);
+    TP.fotos.forEach((data,k)=>lote.set(docRef('ticketsFotos',`tp-${id}-${k}`),{id:`tp-${id}-${k}`,data,ts:id,quien}));
+    lote.set(docRef('ticketsPend',id),doc_);
+    via=await escrituraOk(lote.commit());
+  }catch(e){ console.error('tpEnviar',e); TP.enviando=false; tpRender(); toast('No se pudo mandar. Revisa el internet e inténtalo otra vez.',4500,'err'); return; }
+  if(!(D.ticketsPend||[]).some(t=>t.id===id)) (D.ticketsPend=D.ticketsPend||[]).push(doc_);
+  logAudit('ticket_foto_enviada',{id,prov:doc_.prov,fotos:doc_.nFotos,completo:doc_.completo,por:quien});
+  avisarDueno(`Llegó mercancía${doc_.prov?` · ${doc_.prov}`:''}`,`${quien} mandó la foto del ticket${doc_.completo?'':`. Faltó: ${doc_.falto}`}. Apruébala en Gastos.`,'ticket-'+id);
+  if(!TP) return;
+  TP.enviando=false; TP.enviado=true; tpRender();
+  if(via==='encolada') toast('Sin internet: se manda sola en cuanto vuelva. No cierres la app.',5000,'warn');
+  try{ scheduleRender(); }catch(e){}
+};
+// Botón de la cajera (Inventario y Cierre) con lo que mandó hoy
+function tpBotonHtml(){
+  const hoy=(D.ticketsPend||[]).filter(t=>t.fecha===today());
+  const est={pendiente:'por revisar',registrado:'registrado',descartado:'descartado'};
+  return `<div class="card" style="margin-bottom:12px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+    <div style="flex:1;min-width:190px;"><div class="ct" style="margin-bottom:3px;"><svg class="ic" viewBox="0 0 24 24"><use href="#i-truck"/></svg> ¿Llegó mercancía?</div>
+      <div style="font-size:12.5px;color:var(--text2);line-height:1.45;">${hoy.length?`Hoy mandaste: ${hoy.map(t=>`${esc(t.prov||'ticket')} ${esc(t.hora||'')} (${est[t.estado]||''})`).join(' · ')}`:'Tómale foto al ticket en cuanto llegue.'}</div></div>
+    <button class="btn bp" onclick="tpAbrir()">Llegó mercancía</button></div>`;
+}
+// ── Del lado del dueño: lista en Gastos ──
+function renderTicketsPend(){
+  const el=$('g-tickets-pend'); if(!el) return;
+  const L=SESSION?.tipo==='admin'?tpPendientes():[];
+  if(!L.length){ el.innerHTML=''; return; }
+  el.innerHTML=`<div class="card" style="margin-bottom:10px;border-left:4px solid var(--gold);">
+    <div class="ct" style="margin-bottom:2px;">Tickets por revisar (${L.length})</div>
+    <div style="font-size:12.5px;color:var(--text2);margin-bottom:6px;">Los mandó tu equipo. Al revisar, el sistema lee la foto y tú confirmas antes de registrar.</div>
+    ${L.map(t=>`<div style="padding:9px 0;border-top:1px solid var(--border);display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+      <div style="flex:1;min-width:180px;"><div style="font-size:13.5px;font-weight:650;">${esc(t.prov||'Sin proveedor')}</div>
+        <div style="font-size:12.5px;color:var(--text2);">${esc(fmtFecha(t.fecha))} ${esc(t.hora||'')} · ${esc(t.quien||'')} · ${Number(t.nFotos)||1} foto${t.nFotos===1?'':'s'}${t.completo===false?` · <span style="color:var(--red);font-weight:600;">faltó: ${esc(t.falto||'')}</span>`:' · llegó todo'}</div></div>
+      <button class="btn bs bxs" onclick="tpVer(${Number(t.id)})">Ver foto</button>
+      <button class="btn bs bxs" onclick="tpDescartar(${Number(t.id)})">Descartar</button>
+      <button class="btn bp bsm" onclick="tpRevisar(${Number(t.id)})">Revisar</button></div>`).join('')}</div>`;
+}
+async function tpBajarFotos(t){
+  const out=[];
+  for(let k=0;k<Math.min(3,Number(t.nFotos)||1);k++){
+    const sn=await getDoc(docRef('ticketsFotos',`tp-${t.id}-${k}`)), d=sn.exists()?sn.data()?.data:null;
+    if(typeof d==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(d)) out.push(d);
+  }
+  return out;
+}
+window.tpVer=async id=>{
+  const t=(D.ticketsPend||[]).find(x=>x.id===id); if(!t) return;
+  try{ const fs=await tpBajarFotos(t);
+    if(!fs.length){ toast('La foto todavía no llega. Intenta en un momento.',3500,'warn'); return; }
+    const bg=document.createElement('div'); bg.className='modal-bg'; bg.style.display='flex';
+    bg.innerHTML=`<div class="modal" style="max-width:680px;"><div class="modal-head"><span class="modal-title">${esc(t.prov||'Ticket')} · ${esc(fmtFecha(t.fecha))}</span><button class="btn bs bxs" data-x="1" aria-label="Cerrar"><svg class="ic" viewBox="0 0 24 24"><use href="#i-x"/></svg></button></div>
+      ${fs.map((d,k)=>`<img src="${d}" alt="Foto ${k+1} del ticket" style="width:100%;border-radius:8px;margin-bottom:8px;">`).join('')}</div>`;
+    bg.addEventListener('click',e=>{ if(e.target===bg||e.target.closest('[data-x]')) bg.remove(); });
+    document.body.appendChild(bg);
+  }catch(e){ toast('No se pudo abrir la foto',3000,'err'); }
+};
+async function tpMarcar(id,campos){
+  const ok=await fsSetCampos('ticketsPend',id,campos);
+  if(ok){ renderTicketsPend(); try{ scheduleRender(); }catch(e){} }
+  return ok;
+}
+window.tpDescartar=async id=>{
+  if(SESSION?.tipo!=='admin') return;
+  const t=(D.ticketsPend||[]).find(x=>x.id===id); if(!t) return;
+  if(!confirm(`¿Quitar este ticket de la lista?\n\n${t.prov||'Sin proveedor'} · ${t.fecha} · ${t.quien}\n\nNo se registra la compra. La foto se conserva.`)) return;
+  if(await tpMarcar(id,{estado:'descartado',cerradoTs:Date.now()})){ logAudit('ticket_foto_descartada',{id,prov:t.prov,por:SESSION?.nombre}); toast('Quitado de la lista',2200); }
+};
+window.tpRevisar=async id=>{
+  if(SESSION?.tipo!=='admin') return;
+  const t=(D.ticketsPend||[]).find(x=>x.id===id); if(!t||t.estado!=='pendiente') return;
+  toast('Abriendo la foto…',1500);
+  let fs=[]; try{ fs=await tpBajarFotos(t); }catch(e){}
+  if(!fs.length){ toast('La foto todavía no llega. Intenta en un momento.',3500,'warn'); return; }
+  TK={paso:'subir',pend:t,archivos:fs.map((d,k)=>({tipo:'image/jpeg',datos:d.split(',')[1],nombre:`Foto ${k+1}`,vista:d}))};
+  tkRender(); $('tk-modal').style.display='flex'; tkLeer();
+};
+// ¿Este artículo ya se contó CON la mercancía de esa foto? Sí, si hay un
+// conteo posterior a la foto, o si la cajera dijo que ya la había contado.
+function tpYaContado(t,inv){
+  if(!t||!inv) return false;
+  return D.invDiario.some(c=>c.productoId===inv.id&&((c.ts||0)>t.ts||(c.fecha||'')>t.fecha||(t.contado&&c.fecha===t.fecha)));
+}
 window.tkVolver=()=>{TK.paso='subir';TK.error='';tkRender();};
 window.provCanonico=window.provCanonico||provCanonico;
 // ══ LO QUE DEBE ══
@@ -16910,6 +17150,7 @@ function renderGastos(){
   renderGastosFaltantes();
   renderPorPagar();
   renderNosDeben();
+  try{ renderTicketsPend(); }catch(e){}
   const td=today();
   const periodo=$('g-periodo')?.value||'semana';
   const fc=$('gfcat')?.value||'';
@@ -17065,7 +17306,7 @@ function populateWeekSel(){
 const PROP_CONCEPTO='Propinas de la semana';
 function propinasSemana(mon){
   const wd=getWDays(mon);
-  return D.cortes.filter(c=>wd.includes(c.fecha)&&(c.propinas||0)>0)
+  return cortesFinales().filter(c=>wd.includes(c.fecha)&&(c.propinas||0)>0)
     .reduce((s,c)=>s+c.propinas,0);
 }
 function repartoPropinas(mon){
@@ -18125,7 +18366,7 @@ function buscaResultados(q){
       if(m){ const y=td.slice(0,4); f=`${y}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`; } }
     if(f){
       const vs=D.ventas.filter(v=>!v.anulada&&v.fecha===f), tot=r2(vs.reduce((s,v)=>s+v.total,0));
-      const corte=D.cortes.find(c=>c.fecha===f);
+      const corte=corteFinal(f);
       out.push({g:'Días',t:`${DIAS_SEM_BUSCA[new Date(f+'T12:00:00').getDay()].replace('miercoles','miércoles').replace('sabado','sábado')} ${fmtFecha(f)}`,
         d:`Venta ${fmt(tot)} en ${vs.length} ticket${vs.length===1?'':'s'} · ${corte?`corte hecho${corte.diferencia?`, diferencia ${fmt(corte.diferencia)}`:''}`:'sin corte'}`,ir:()=>go('historial'),p:2});
     }
@@ -19977,6 +20218,7 @@ function renderInvCaptura(){
   const pctHoy=tocan.length?Math.round(hechosHoy/tocan.length*100):0;
   let html=`
     <div id="inv-recibir"></div>
+    ${SESSION?.tipo==='emp'?tpBotonHtml():''}
     ${renderEnCeroCard()}
     <div class="card" style="margin-bottom:12px;">
       <div class="sh"><span class="ct" style="margin-bottom:0;">Hoy toca contar ${tocan.length} artículos</span>
@@ -22678,6 +22920,7 @@ function renderDashboard(){
   renderDbPeriodo();
   try{renderDbHoy();}catch(e){console.warn('hoy:',e);}
   try{renderDbLecturas();}catch(e){console.warn('lecturas:',e);}
+  try{renderDbRespaldo();}catch(e){console.warn('respaldo:',e);}
   try{renderDbViz();}catch(e){console.warn('viz:',e);}
   try{renderDbHoras();}catch(e){console.warn('horas:',e);}
   try{renderDbMezcla();}catch(e){console.warn('mezcla:',e);}
@@ -22693,7 +22936,7 @@ function renderDashboard(){
     const totHoy=cjHoy?(cjHoy.total||0):vHoy.reduce((s,v)=>s+v.total,0);
     const prom=vHoy.length?totHoy/vHoy.length:0;
     const fondo=D.retiros.find(r=>r.fecha===td&&r.tipo==='fondo');
-    const corteHoy=D.cortes.find(c=>c.fecha===td);
+    const corteHoy=corteFinal(td);
     const ordsDone=vHoy.filter(v=>v.prep?.estado==='entregada'&&v.prep.tsEntrega);
     const cocinaProm=ordsDone.length?ordsDone.reduce((s,v)=>s+(v.prep.tsEntrega-(v.tsCobro||v.id)),0)/ordsDone.length/60000:null;
     const abiertas=typeof ordActivas==='function'?ordActivas().length:0;
@@ -23764,18 +24007,36 @@ function atencionDueno(){
     if(peor&&peor.n>LECT_GRATIS*1.6) out.push({sev:2,txt:`Firebase: ${Math.round(peor.n/1000)} mil lecturas ${peor===L?'hoy':'ayer'} (lo gratis son 50 mil)`,
       det:`Lo de arriba se cobra: unos ${fmt(r2(costoLecturas(peor.n)))}. Suele ser una versión nueva o muchas recargas; toca para ver el detalle.`,ir:'lecturas'});
   }catch(e){}
+  // v16.14: el respaldo de la Mac se atrasó o no se pudo
+  try{ const R=respaldoEstado();
+    if(R?.mal) out.push({sev:0,pri:3,txt:R.nunca?'El respaldo no se ha podido hacer':`Sin respaldo desde hace ${R.dias} días`,
+      det:`${R.error?`El último intento falló (${R.error}). `:''}Enciende tu Mac con internet: lo hace sola en menos de una hora. Si sigue igual, pídele a Claude que lo revise.`,ir:'respaldo'});
+  }catch(e){}
+  // v16.14: fotos de mercancía que mandó la cajera
+  try{ const n=tpPendientes().length;
+    if(n) out.push({sev:1,pri:2,txt:`${n} ticket${n===1?'':'s'} por revisar`,
+      det:tpPendientes().slice(0,3).map(t=>`${t.prov||'Sin proveedor'} · ${fmtFecha(t.fecha)} · ${t.quien}`).join(' — ')+' · tócalo para registrarlo',ir:'ticketspend'});
+  }catch(e){}
+  // v16.14: ventas después del cierre (últimos 3 días)
+  try{ const xs=[]; for(let i=0;i<=3;i++){ const f=addDiasISO(td,-i), T=ventasTrasCorte(f); if(T.n) xs.push({f,...T}); }
+    if(xs.length) out.push({sev:1,pri:1,txt:`Ventas después del cierre: ${xs.map(x=>`${fmtFecha(x.f)} ${x.n} por ${fmt(x.total)}`).join(' · ')}`,
+      det:xs.some(x=>x.ef>0)?`${fmt(r2(xs.reduce((a,x)=>a+x.ef,0)))} fue en efectivo y no está contado en ese cierre.`:'Todo fue con tarjeta: el efectivo del cierre no cambia.',ir:'caja'});
+  }catch(e){}
   const h=new Date().getHours();
   if(h>=14&&!esDiaDescanso(td)){
     const toca=invTocaHoy(), cap=new Set(D.invDiario.filter(c=>c.fecha===td).map(c=>c.productoId));
     const faltan=toca.filter(i=>!cap.has(i.id)).length;
     if(faltan) out.push({sev:1,txt:`Conteo de hoy incompleto: faltan ${faltan} de ${toca.length}`,det:'Sin conteo no se detectan fugas',ir:'inventario'});
   }
-  return out.sort((a,b)=>a.sev-b.sev).slice(0,6);
+  // pri: lo que espera una respuesta del dueño va primero dentro de su color y no se pierde en el tope
+  return out.sort((a,b)=>a.sev-b.sev||(b.pri||0)-(a.pri||0)).slice(0,8);
 }
 window.dbIr=ir=>{
   if(ir==='cuadre'){ go('inventario'); setInvMode('cuadre'); return; }
   if(ir==='ticket'){ go('gastos'); try{ tkAbrir(); }catch(e){} return; }
   if(ir==='encero'){ go('inventario'); setInvMode('captura'); return; }
+  if(ir==='ticketspend'){ go('gastos'); setTimeout(()=>$('g-tickets-pend')?.scrollIntoView({behavior:'smooth',block:'center'}),250); return; }
+  if(ir==='respaldo'){ go('dashboard'); const d=$('db-mas'); if(d) d.open=true; $('db-respaldo')?.scrollIntoView({behavior:'smooth',block:'center'}); return; }
   if(ir==='lecturas'){ go('dashboard'); const d=$('db-mas'); if(d) d.open=true; $('db-lecturas')?.scrollIntoView({behavior:'smooth',block:'center'}); return; }
   if(ir==='cierresem'){ go('reportes'); setRpTab('semana'); return; }
   if(ir==='fijos'){ const d=$('db-fijos-det'); if(d){ d.open=true; d.scrollIntoView({behavior:'smooth',block:'start'}); } return; }
@@ -25277,6 +25538,10 @@ function updateBackupLabel(){
 function checkAutoBackup(){
   if(!READY||!SESSION||SESSION.tipo!=='admin') return;
   if(window._backupAutoDone) return; // máx. uno por sesión
+  // v16.14: si la Mac ya respaldó, no hace falta bajar otro archivo a este aparato.
+  // Si todavía no contesta Firebase, se espera; si la Mac falló, esto es el plan B.
+  if(RESPALDO===null) return;
+  if(RESPALDO.ultimoTs&&diasDesdeTs(RESPALDO.ultimoTs)<RESPALDO_MAX_DIAS) return;
   const last=localStorage.getItem('h5_last_backup');
   const dias=last?Math.round((new Date(today())-new Date(last))/(1000*60*60*24)):999;
   if(dias>=7){
@@ -26239,7 +26504,7 @@ function rpDatos(tipo, fechas){
     const ef=sumaEf(ventas);
     const tc=sumaTc(ventas);
     const comision=sumaComision(ventas);
-    const cortes=(D.cortes||[]).filter(c=>inFechas(c.fecha));
+    const cortes=cortesFinales().filter(c=>inFechas(c.fecha));
     const mermas=(D.kpiCaptura||[]).filter(k=>k.tipo==='merma'&&inFechas(k.fecha)).reduce((s,k)=>s+k.valor,0);
     return {
       titulo:'Reporte Completo',
