@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#2e7d32">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -245,14 +245,27 @@ select option{background:var(--surface2);}
 .btn.bsm{min-height:30px;}.btn.bxs{min-height:28px;min-width:28px;}
 #cobro-billetes .btn{min-height:48px;min-width:0;font-size:16px;padding-left:6px;padding-right:6px;}
 #cobro-billetes .btn.bxs{font-size:14px;padding-left:2px;padding-right:2px;}
+/* v16.16: ya se puede ampliar con dos dedos. touch-action evita el zoom por
+   doble toque al vender rápido, y en tabletas los campos van a 16 px para que
+   el iPhone/iPad no amplíe solo al tocar uno. */
+html{touch-action:manipulation;}
 @media(pointer:coarse){
+  input,select,textarea{font-size:16px!important;}
   .btn{min-height:44px;}.btn.bsm{min-height:40px;}.btn.bxs{min-height:36px;min-width:36px;}
   .qbtn{width:40px;height:40px;}.oi-del{min-width:36px;min-height:40px;}
 }
+.pitem:focus-visible,[role=button]:focus-visible{outline:3px solid var(--accent);outline-offset:2px;}
 .btn:focus-visible,.ntab:focus-visible,.mnbtn:focus-visible,.kpi-tab:focus-visible,.rp-tab-btn:focus-visible,.pcat:focus-visible,.op-head:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
 
 /* TABLE */
 .tbl{width:100%;border-collapse:collapse;}
+.lp-alta{display:grid;grid-template-columns:1fr 1fr 150px auto;gap:8px;margin-bottom:12px;}
+@media(max-width:720px){.lp-alta{grid-template-columns:1fr 1fr;}.lp-alta>button{min-height:44px;}}
+@media(max-width:420px){.lp-alta{grid-template-columns:1fr;}}
+details.pleg>summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--accentd,var(--accent));padding:8px 0;min-height:36px;display:flex;align-items:center;gap:6px;list-style:none;}
+details.pleg>summary::-webkit-details-marker{display:none;}
+details.pleg>summary::before{content:'';width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);transition:transform .15s;margin:0 3px;}
+details.pleg[open]>summary::before{transform:rotate(45deg);}
 .tbl th{text-align:left;font-size:12.5px;color:var(--text2);padding:9px 10px;border-bottom:.5px solid var(--border);font-family:var(--ui);font-weight:510;}
 .tbl td{padding:7px 10px;border-bottom:1px solid var(--border);font-size:12.5px;vertical-align:middle;}
 .tbl tr:last-child td{border-bottom:none;}
@@ -291,7 +304,7 @@ select option{background:var(--surface2);}
 .xg{background:var(--accent-bg);color:var(--accent);}.xr{background:var(--red-bg);color:var(--red);}
 .xy{background:var(--gold-bg);color:var(--gold);}.xb{background:var(--blue-bg);color:var(--blue);}
 .xt{background:var(--teal-bg);color:var(--teal);}.xo{background:var(--gold-bg);color:var(--orange);}
-.toast{position:fixed;bottom:80px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--accent);border:1px solid var(--accentd);color:var(--on-accent);padding:12px 24px;border-radius:24px;font-size:13.5px;font-weight:700;opacity:0;transition:all .3s cubic-bezier(.2,.8,.2,1);pointer-events:none;z-index:8000;white-space:nowrap;max-width:92vw;text-align:center;box-shadow:0 6px 28px rgba(0,0,0,.5);letter-spacing:.2px;}
+.toast{position:fixed;bottom:80px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--accent);border:1px solid var(--accentd);color:var(--on-accent);padding:12px 24px;border-radius:24px;font-size:13.5px;font-weight:700;opacity:0;transition:all .3s cubic-bezier(.2,.8,.2,1);pointer-events:none;z-index:8000;white-space:normal;overflow-wrap:anywhere;width:max-content;max-width:min(92vw,560px);line-height:1.35;text-align:center;box-shadow:0 6px 28px rgba(0,0,0,.5);letter-spacing:.2px;}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
 .toast.toast-error{background:var(--red);border-color:var(--redd);}
 .toast.toast-warn{background:#e65100;border-color:#bf4300;}
@@ -1606,7 +1619,7 @@ nav{padding-top:env(safe-area-inset-top);}
     </select>
     <div style="flex:1;"></div>
     <button class="btn bs bsm" onclick="kpiCapturarNPS()" id="kpi-btn-nps">+ Capturar NPS</button>
-    <button class="btn bp bsm" onclick="kpiAbrirTargets()" id="kpi-btn-targets"><svg class="ic" viewBox="0 0 24 24"><use href="#i-gear"/></svg> Targets</button>
+    <button class="btn bp bsm" onclick="kpiAbrirTargets()" id="kpi-btn-targets"><svg class="ic" viewBox="0 0 24 24"><use href="#i-gear"/></svg> Metas</button>
   </div>
 
   <!-- Tabs -->
@@ -1640,7 +1653,7 @@ nav{padding-top:env(safe-area-inset-top);}
 <!-- Modal: Editar Targets -->
 <div class="modal-bg" id="kpi-targets-modal" style="display:none;" onclick="if(event.target===this)this.style.display='none'">
   <div class="modal" style="max-width:480px;">
-    <div class="modal-head"><span class="modal-title"><svg class="ic" viewBox="0 0 24 24"><use href="#i-gear"/></svg> Configurar Targets</span><button class="btn bs bxs" onclick="$('kpi-targets-modal').style.display='none'"><svg class="ic" viewBox="0 0 24 24"><use href="#i-x"/></svg></button></div>
+    <div class="modal-head"><span class="modal-title"><svg class="ic" viewBox="0 0 24 24"><use href="#i-gear"/></svg> Metas de los indicadores</span><button class="btn bs bxs" onclick="$('kpi-targets-modal').style.display='none'"><svg class="ic" viewBox="0 0 24 24"><use href="#i-x"/></svg></button></div>
     <p style="font-size:11.5px;color:var(--text2);margin-bottom:14px;">Define las metas de cada KPI. Los semáforos se calculan vs estos valores.</p>
     <div class="ii">
       <div class="fg"><label>Ticket promedio ($)</label><input type="number" id="tgt-ticketPromedio" class="kpi-target-input"></div>
@@ -1660,7 +1673,7 @@ nav{padding-top:env(safe-area-inset-top);}
     </div>
     <div class="fg"><label>Margen bruto mensual mín (%)</label><input type="number" id="tgt-margenBrutoMin" class="kpi-target-input"></div>
     <div style="display:flex;gap:8px;margin-top:10px;">
-      <button class="btn bp bfull" onclick="kpiGuardarTargets()">Guardar Targets</button>
+      <button class="btn bp bfull" onclick="kpiGuardarTargets()">Guardar metas</button>
     </div>
   </div>
 </div>
@@ -1972,7 +1985,7 @@ nav{padding-top:env(safe-area-inset-top);}
           </div>
           <!-- Plan B Point: el total y las propinas salen de los cobros reales -->
           <div style="margin-top:10px;">
-            <button class="btn bbl bfull bsm" id="corte-mp-btn" onclick="corteTraerMP()">Traer de Mercado Pago (cobros reales de la Point)</button>
+            <button class="btn bbl bfull bsm" id="corte-mp-btn" style="white-space:normal;line-height:1.25;" title="Trae los cobros reales de la terminal Point" onclick="corteTraerMP()">Traer cobros de Mercado Pago</button>
             <div id="corte-mp" style="font-size:12.5px;margin-top:8px;"></div>
           </div>
         </div>
@@ -2267,10 +2280,10 @@ nav{padding-top:env(safe-area-inset-top);}
     <div class="sh" style="margin-bottom:10px;"><span class="ct" style="margin-bottom:0;">Programa de Lealtad</span>
       <button class="btn bs bsm" onclick="abrirCfgLealtad()"><svg class="ic" viewBox="0 0 24 24"><use href="#i-gear"/></svg> Meta y premio</button>
     </div>
-    <div style="display:grid;grid-template-columns:1fr 1fr 130px auto;gap:8px;margin-bottom:12px;">
-      <input id="lp-nombre" placeholder="Nombre del cliente">
-      <input id="lp-tel" placeholder="WhatsApp (10 dígitos)" inputmode="numeric">
-      <input id="lp-cumple" type="date" title="Cumpleaños (opcional)">
+    <div class="lp-alta">
+      <input id="lp-nombre" placeholder="Nombre del cliente" aria-label="Nombre del cliente" autocomplete="off">
+      <input id="lp-tel" placeholder="WhatsApp (10 dígitos)" aria-label="WhatsApp del cliente" inputmode="numeric" autocomplete="off">
+      <input id="lp-cumple" type="date" title="Cumpleaños (opcional)" aria-label="Cumpleaños (opcional)">
       <button class="btn bp bsm" onclick="altaLealtadPanel()">Crear tarjeta</button>
     </div>
     <div id="lealtad-kpis" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;"></div>
@@ -2453,7 +2466,7 @@ nav{padding-top:env(safe-area-inset-top);}
   <!-- A3: FOOD COST REAL POR PRODUCTO -->
   <div class="card" style="margin-bottom:10px;border-left:4px solid var(--accent);" id="foodcost-card">
     <div class="sh">
-      <span class="ct" style="margin-bottom:0;">Food Cost por Producto</span>
+      <span class="ct" style="margin-bottom:0;">Food cost por producto</span>
       <span id="fc-resumen" style="font-size:11.5px;color:var(--text3);font-family:var(--ui);font-variant-numeric:tabular-nums;"></span>
     </div>
     <div id="fc-alerta-escala"></div>
@@ -2556,7 +2569,7 @@ nav{padding-top:env(safe-area-inset-top);}
   <div class="card" style="margin-bottom:10px;">
     <div class="sh">
       <span class="ct" style="margin-bottom:0;">Reporte PDF Completo</span>
-      <button class="btn bg bsm" onclick="pdfDashboard()"><svg class="ic" viewBox="0 0 24 24"><use href="#i-download"/></svg> Dashboard PDF</button>
+      <button class="btn bg bsm" onclick="pdfDashboard()"><svg class="ic" viewBox="0 0 24 24"><use href="#i-download"/></svg> Panel en PDF</button>
     </div>
     <div style="font-size:11.5px;color:var(--text2);">KPIs · Ventas por producto · Estado de resultados · Gastos · Vendedores</div>
   </div>
@@ -3232,7 +3245,7 @@ nav{padding-top:env(safe-area-inset-top);}
 </div>
 
 <div id="ticket-print" style="display:none;"></div>
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 
 <!-- SALE SUCCESS OVERLAY -->
 <div class="sale-ok-overlay" id="sale-ok">
@@ -10615,10 +10628,15 @@ const esc=v=>String(v==null?'':v)
 // necesita 500 letras ni saltos de línea.
 const limpiaTextoPublico=(v,max=40)=>String(v==null?'':v)
   .replace(/[\u0000-\u001f\u007f]/g,' ').replace(/\s+/g,' ').trim().slice(0,max);
-const fmt=n=>'$'+Number(n||0).toLocaleString('es-MX',{minimumFractionDigits:2,maximumFractionDigits:2});
+// Negativos con el signo ANTES del peso: "-$7,920.00", no "$-7,920.00" (v16.16).
+// Guion normal (no "−") porque esto también va a PDF, WhatsApp y Excel.
+const fmt=n=>{const v=Math.round((Number(n)||0)*100)/100;return (v<0?'-':'')+'$'+Math.abs(v).toLocaleString('es-MX',{minimumFractionDigits:2,maximumFractionDigits:2});};
 // Fecha local correcta (evita el bug de UTC que muestra día siguiente en México)
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
 const fmtFecha=ds=>{if(!ds)return'';const[y,m,d]=ds.split('-');return`${d}/${m}/${y}`;};
+// Una sola forma de fecha en pantalla (v16.16): 02/12/2026 completa y 02/12 corta
+// (día/mes, como se lee en México; antes salía 2026-12-02 y 12-02).
+const fmtFechaC=ds=>{if(!ds)return'';const p=String(ds).split('-');return p.length===3?`${p[2]}/${p[1]}`:p.length===2?`${p[1]}/${p[0].slice(2)}`:ds;};
 const mOf=d=>d?d.slice(0,7):'';
 const curM=()=>today().slice(0,7);
 const $=id=>document.getElementById(id);
@@ -10631,7 +10649,10 @@ const COLORS=['#7ec850','#5ab4e8','#e8c96a','#e87a6a','#a87ee8','#5ae8c8','#e8a0
 
 let toastT;
 function toast(msg,ms=2400,type=''){
-  clearTimeout(toastT);const t=$('toast');t.textContent=msg;
+  clearTimeout(toastT);const t=$('toast');
+  // v16.16: el lector de pantalla lo anuncia; los errores, de inmediato
+  t.setAttribute('aria-live',type==='error'?'assertive':'polite');
+  t.textContent=msg;
   t.className='toast show'+(type?' toast-'+type:'');
   toastT=setTimeout(()=>{t.className='toast';},ms);
 }
@@ -11767,10 +11788,10 @@ function ventasRecientesPorProducto(dias=21){
 
 function posTile(p,fav=false){
   const cc=CAT_COLORS[p.cat]||'#607d8b';
-  return `<div class="pitem ${fav?'pitem-fav':''}" data-pid="${p.id}" style="--cc:${cc}" onclick="addItem(${p.id})">
-    <div class="pi-emoji">${catEmoji[p.cat]||'🌿'}</div>
-    <div class="piname">${p.nombre}</div>
-    ${p.desc?`<div class="pidesc">${p.desc}</div>`:''}
+  return `<div class="pitem ${fav?'pitem-fav':''}" data-pid="${p.id}" style="--cc:${cc}" role="button" tabindex="0" aria-label="${esc(p.nombre)}, ${fmt(p.precio)}" onclick="addItem(${p.id})">
+    <div class="pi-emoji" aria-hidden="true">${catEmoji[p.cat]||'🌿'}</div>
+    <div class="piname">${esc(p.nombre)}</div>
+    ${p.desc?`<div class="pidesc">${esc(p.desc)}</div>`:''}
     <div class="piprice">${fmt(p.precio)}</div>
   </div>`;
 }
@@ -14214,7 +14235,7 @@ function printTicket(v,auto=false){
       <div class="tk-sub">${CFG.tel||''}</div>
     </div>
     <hr class="tk-sep">
-    <div class="tk-row"><span>${v.ticket}</span><span>${v.fecha} ${v.hora}</span></div>
+    <div class="tk-row"><span>${v.ticket}</span><span>${fmtFecha(v.fecha)} ${v.hora}</span></div>
     ${v.vendedorNombre&&v.vendedorNombre!=='Sin asignar'?`<div style="font-size:10px;">Atendió: ${v.vendedorNombre}</div>`:''}
     ${v.nota?`<div style="font-size:10px;">Mesa/Nota: ${v.nota}</div>`:''}
     <hr class="tk-sep">
@@ -14254,7 +14275,7 @@ function escposTicket(v){
   push(0x1B,0x61,1);
   push(0x1D,0x21,0x11); txt(negocioTicket()); NL();
   push(0x1D,0x21,0x00);
-  txt(`${v.ticket}  ${v.fecha} ${v.hora}`); NL();
+  txt(`${v.ticket}  ${fmtFecha(v.fecha)} ${v.hora}`); NL();
   txt('----------------------------'); NL();
   push(0x1B,0x61,0);
   v.items.forEach(i=>{
@@ -14280,7 +14301,7 @@ function printCorteTicket(corte){
       <div class="tk-sub">CORTE DE CAJA</div>
     </div>
     <hr class="tk-sep">
-    <div class="tk-row"><span>Fecha</span><span>${corte.fecha}</span></div>
+    <div class="tk-row"><span>Fecha</span><span>${fmtFecha(corte.fecha)}</span></div>
     <div class="tk-row"><span>Hora</span><span>${corte.hora}</span></div>
     <div class="tk-row"><span>Realizó</span><span>${corte.realizadoPor||'Admin'}</span></div>
     <hr class="tk-sep">
@@ -15209,7 +15230,7 @@ window.openVentaModal=id=>{
   $('vm-content').innerHTML=`
     <div style="margin-bottom:12px;">
       <div class="sr"><span>Ticket</span><span class="mono">${v.ticket}</span></div>
-      <div class="sr"><span>Fecha / Hora</span><span class="mono">${v.fecha} ${v.hora}</span></div>
+      <div class="sr"><span>Fecha / Hora</span><span class="mono">${fmtFecha(v.fecha)} ${v.hora}</span></div>
       <div class="sr"><span>Vendedor</span><span>${e?`<span class="badge" style="background:${e.color||'var(--accent)'}22;color:${e.color||'var(--accent)'};">${e.nombre}</span>`:'Sin asignar'}</span></div>
       <div class="sr"><span>Método</span><span class="badge ${esMixta(v)?'xg':(v.metodo==='efectivo'?'xb':'xy')}">${esMixta(v)?etiquetaPago(v):v.metodo}</span></div>
       ${v.mpVerif?`<div class="sr"><span>Mercado Pago</span><span style="text-align:right;font-size:12.5px;">${mpDetalle(v)}</span></div>`:''}
@@ -15336,7 +15357,7 @@ window.cancelEditRetiro=()=>{
 
 window.delRetiro=async id=>{
   const r=D.retiros.find(x=>x.id===id);
-  if(r && !confirm(`¿Eliminar movimiento?\n${r.concepto||''} · ${fmt(r.monto)} · ${r.fecha}`)) return;
+  if(r && !confirm(`¿Eliminar movimiento?\n${r.concepto||''} · ${fmt(r.monto)} · ${fmtFecha(r.fecha)}`)) return;
   await fsDel('retiros',id);
   if(r) logAudit('movimiento_eliminado',{tipo:r.tipo,monto:r.monto,concepto:r.concepto,fecha:r.fecha});
   toast('Eliminado');
@@ -15757,7 +15778,7 @@ function renderCaja(){
   if($('retiros-lista'))$('retiros-lista').innerHTML=rHoy.length===0?'':
     rHoy.map(r=>`<div class="retiro-row">
       <div><div style="font-size:12.5px;font-weight:600;">${r.concepto}</div>
-        <div style="font-size:11.5px;color:var(--text3);">${r.tipo==='retiro'?'Retiro':r.tipo==='fondo'?'Fondo':r.tipo==='cambio'?'Cambio':'Depósito'} · ${r.fecha}${r.hora?' '+esc(r.hora):''}${r.registradoPorNombre?' · '+esc(r.registradoPorNombre):''}</div>
+        <div style="font-size:11.5px;color:var(--text3);">${r.tipo==='retiro'?'Retiro':r.tipo==='fondo'?'Fondo':r.tipo==='cambio'?'Cambio':'Depósito'} · ${fmtFecha(r.fecha)}${r.hora?' '+esc(r.hora):''}${r.registradoPorNombre?' · '+esc(r.registradoPorNombre):''}</div>
         ${r.tipo==='cambio'?`<div style="font-size:11.5px;color:var(--text2);">Entró ${denomTxt(r.denomEntra)} · salió ${denomTxt(r.denomSale)}</div>`:''}</div>
       <div style="display:flex;align-items:center;gap:8px;">
         <span class="mono fw7 ${r.tipo==='retiro'?'ar':'at'}" style="font-size:13.5px;">${r.tipo==='cambio'?'cambio':(r.tipo==='retiro'?'−':'+')+fmt(r.monto)}</span>
@@ -15813,7 +15834,7 @@ function renderCorteInfo(){
       const diffIcon=c.diferencia>0?'Sobrante':c.diferencia<0?'Faltante':'Cuadra';
       return `<div style="background:var(--surface2);border:1px solid var(--border);border-radius:var(--rsm);padding:10px;margin-bottom:6px;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">
-          <span class="mono" style="font-size:11.5px;">${c.fecha} ${c.hora||''}</span>
+          <span class="mono" style="font-size:11.5px;">${fmtFecha(c.fecha)} ${c.hora||''}</span>
           <div style="display:flex;gap:6px;align-items:center;">
             <span class="badge ${c.diferencia>=0?'xg':'xr'}">${diffIcon}: ${fmt(Math.abs(c.diferencia))}</span>
             <button class="btn bs bxs" onclick="printCorteById(${c.id})"><svg class="ic" viewBox="0 0 24 24"><use href="#i-printer"/></svg> </button>
@@ -16172,7 +16193,7 @@ window.enviarResumenCorteWA=corte=>{
     if(abiertas) s+=`\n  ${abiertas} orden(es) quedaron SIN entregar`;
     return s;
   })();
-  const msg=`*CORTE DE CAJA · ${marca()}*\n${corte.fecha} · ${corte.hora}\nCerró: ${corte.cerroNombres?.join(' y ')||corte.realizadoPor}\n\n*Ventas reales: ${fmt(corte.ventasTotalReal)}*\n  Efectivo: ${fmt(corte.ventasEfReal)}\n  Tarjeta: ${fmt(corte.ventasTcReal)}\n  Tickets: ${corte.numVentas}\n\n${sem}\n  Esperado: ${fmt(corte.esperado)} · Contado: ${fmt(corte.contado)}${(corte.propinas||0)>0?`\n  Propinas tarjeta: ${fmt(corte.propinas)} (aparte de ventas)`:''}${(corte.comisionTc||0)>0?`\n  Comisión MP: −${fmt(corte.comisionTc)} · deposita ${fmt(corte.depositoMp)}`:''}${corte.nota?`\n  Motivo: ${corte.nota}`:''}${cocina}\n\nTop del día:\n${top||'  —'}`;
+  const msg=`*CORTE DE CAJA · ${marca()}*\n${fmtFecha(corte.fecha)} · ${corte.hora}\nCerró: ${corte.cerroNombres?.join(' y ')||corte.realizadoPor}\n\n*Ventas reales: ${fmt(corte.ventasTotalReal)}*\n  Efectivo: ${fmt(corte.ventasEfReal)}\n  Tarjeta: ${fmt(corte.ventasTcReal)}\n  Tickets: ${corte.numVentas}\n\n${sem}\n  Esperado: ${fmt(corte.esperado)} · Contado: ${fmt(corte.contado)}${(corte.propinas||0)>0?`\n  Propinas tarjeta: ${fmt(corte.propinas)} (aparte de ventas)`:''}${(corte.comisionTc||0)>0?`\n  Comisión MP: −${fmt(corte.comisionTc)} · deposita ${fmt(corte.depositoMp)}`:''}${corte.nota?`\n  Motivo: ${corte.nota}`:''}${cocina}\n\nTop del día:\n${top||'  —'}`;
   const msgBilletes=corte.denomDif&&Object.keys(corte.denomDif).length?`\n\n*Billetes:* ${denomDifTxt(corte.denomDif)}`:'';
   window.open(`https://wa.me/${num}?text=${encodeURIComponent(msg+msgBilletes)}`,'_blank');
   toast('Resumen del corte listo en WhatsApp — solo toca enviar',3500);
@@ -16326,7 +16347,7 @@ window.editGasto=id=>{
     banner.style.cssText='background:var(--gold-bg);border:1px solid var(--gold);border-radius:var(--rsm);padding:10px;margin-bottom:10px;font-size:12.5px;color:var(--goldd);display:flex;justify-content:space-between;align-items:center;';
     btn.parentElement.insertBefore(banner,btn.parentElement.firstChild);
   }
-  banner.innerHTML=`<strong>Editando gasto del ${g.fecha} · ${fmt(g.monto)}</strong> <button class="btn bs bxs" onclick="cancelEditGasto()">Cancelar</button>`;
+  banner.innerHTML=`<strong>Editando gasto del ${fmtFecha(g.fecha)} · ${fmt(g.monto)}</strong> <button class="btn bs bxs" onclick="cancelEditGasto()">Cancelar</button>`;
   // Scroll al form y focus
   $('gm').scrollIntoView({behavior:'smooth',block:'center'});
   setTimeout(()=>$('gm').focus(),400);
@@ -16347,7 +16368,7 @@ window.cancelEditGasto=()=>{
 
 window.delGasto=async id=>{
   const g=D.gastos.find(x=>x.id===id);
-  if(g && !confirm(`¿Eliminar este gasto?\n${g.fecha} · ${fmt(g.monto)} · ${g.prov||g.cat||''}`)) return;
+  if(g && !confirm(`¿Eliminar este gasto?\n${fmtFecha(g.fecha)} · ${fmt(g.monto)} · ${g.prov||g.cat||''}`)) return;
   await fsDel('gastos',id);
   if(g) logAudit('gasto_eliminado',{fecha:g.fecha,monto:g.monto,cat:g.cat,prov:g.prov||''});
   toast('Eliminado');
@@ -16607,7 +16628,7 @@ window.tkRegistrar=async()=>{
   if(sinQ){toast(`Falta la cantidad de ${sinQ.c||'un renglón'}`,3500,'err');return;}
   const dup=tkDuplicado();
   if(dup?.bloquea){toast('Este ticket ya está registrado',3500,'err');return;}
-  if(dup&&!confirm(`Parece que ya está registrado (${dup.g.prov} · ${dup.g.fecha} · $${(dup.g.monto||0).toFixed(2)}). ¿Registrar de todos modos?`)) return;
+  if(dup&&!confirm(`Parece que ya está registrado (${dup.g.prov} · ${fmtFecha(dup.g.fecha)} · $${(dup.g.monto||0).toFixed(2)}). ¿Registrar de todos modos?`)) return;
   const suma=tkSuma();
   if(c.total&&Math.abs(suma-c.total)>=1&&!confirm(`Los renglones suman $${suma.toFixed(2)} y el ticket dice $${c.total.toFixed(2)}. ¿Registrar así?`)) return;
   const btn=$('tk-reg'); if(btn){btn.disabled=true;btn.textContent='Registrando…';}
@@ -16754,7 +16775,7 @@ async function tpMarcar(id,campos){
 window.tpDescartar=async id=>{
   if(SESSION?.tipo!=='admin') return;
   const t=(D.ticketsPend||[]).find(x=>x.id===id); if(!t) return;
-  if(!confirm(`¿Quitar este ticket de la lista?\n\n${t.prov||'Sin proveedor'} · ${t.fecha} · ${t.quien}\n\nNo se registra la compra. La foto se conserva.`)) return;
+  if(!confirm(`¿Quitar este ticket de la lista?\n\n${t.prov||'Sin proveedor'} · ${fmtFecha(t.fecha)} · ${t.quien}\n\nNo se registra la compra. La foto se conserva.`)) return;
   if(await tpMarcar(id,{estado:'descartado',cerradoTs:Date.now()})){ logAudit('ticket_foto_descartada',{id,prov:t.prov,por:SESSION?.nombre}); toast('Quitado de la lista',2200); }
 };
 window.tpRevisar=async id=>{
@@ -16914,7 +16935,7 @@ function renderPorPagar(){
     ${deb.map(g=>`<div class="sr" style="align-items:center;gap:10px;">
       <div style="flex:1;min-width:0;">
         <div style="font-size:12.5px;font-weight:600;">${esc(g.prov)||'Sin proveedor'} <span class="mono" style="color:var(--text3);font-weight:400;">${esc(g.ticket)}</span></div>
-        <div style="font-size:11.5px;color:var(--text3);">${g.fecha}${g.fechaTicket&&g.fechaTicket!==g.fecha?` · ticket ${g.fechaTicket}`:''}</div>
+        <div style="font-size:11.5px;color:var(--text3);">${fmtFecha(g.fecha)}${g.fechaTicket&&g.fechaTicket!==g.fecha?` · ticket ${fmtFecha(g.fechaTicket)}`:''}</div>
       </div>
       <span class="mono ar fw7">${fmt(g.monto)}</span>
       <button class="btn bp bxs" style="flex:none;" onclick="marcarPagado(${g.id})">Pagado</button>
@@ -17111,9 +17132,11 @@ function renderFijosBarra(){
   const e=fijosEstado();
   const trozo=(k,v,c)=>`<span style="white-space:nowrap;">${k} <b class="mono" style="color:${c||'var(--text)'};font-weight:600;">${v}</b></span>`;
   b.style.cssText='display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;font-size:12.5px;color:var(--text2);background:var(--surface);border:1px solid var(--border);border-radius:var(--rsm);padding:7px 12px;margin-bottom:10px;cursor:pointer;';
-  b.setAttribute('onclick',"go('dashboard')");
+  b.setAttribute('onclick',"go('dashboard')"); b.setAttribute('role','link'); b.tabIndex=0;
+  b.setAttribute('aria-label','Fondos de ahorro, seguro social y pagos pendientes: abrir el Panel');
+  b.onkeydown=ev=>{ if(ev.key==='Enter'||ev.key===' '){ ev.preventDefault(); go('dashboard'); } };
   b.innerHTML=[
-    ...e.fondos.map(x=>trozo(esc(x.nombre),fmt(x.saldo),'var(--teal)')),
+    ...e.fondos.map(x=>trozo('Fondo de '+esc(x.nombre),fmt(x.saldo),'var(--teal)')),
     trozo('Seguro social',!e.imssSem?'—':e.imssSem.pendientePago?'pendiente':'pagado',e.imssSem&&!e.imssSem.pendientePago?'var(--teal)':'var(--gold)'),
     trozo('Por pagar',fmt(e.totalDebe),e.totalDebe>0?'var(--gold)':'var(--teal)'),
     ...(e.nDepositos?[trozo('Depósitos por registrar',e.nDepositos,'var(--gold)')]:[]),
@@ -17159,7 +17182,7 @@ function renderGastosSinProv(){
     <div class="sh"><span class="ct" style="margin-bottom:0">Falta el proveedor</span>
       <span class="mono" style="font-size:12.5px;color:var(--text3);">${faltan.length} de esta semana · ${fmt(total)}</span></div>
     <p style="font-size:12.5px;color:var(--text2);margin:0 0 10px;">Sin nombre no se puede comparar el mes que viene. Ponle el proveedor y la categoría se acomoda sola.</p>
-    ${faltan.map(g=>`<div class="sr"><span style="font-size:12.5px;">${g.fecha}${g.notas?` · <span style="color:var(--text3);">${esc(g.notas.split('—')[0].trim())}</span>`:''}</span>
+    ${faltan.map(g=>`<div class="sr"><span style="font-size:12.5px;">${fmtFecha(g.fecha)}${g.notas?` · <span style="color:var(--text3);">${esc(g.notas.split('—')[0].trim())}</span>`:''}</span>
       <span style="display:flex;align-items:center;gap:8px;"><span class="mono ar fw7">${fmt(g.monto)}</span>
       <button class="btn bs bxs" onclick="editGasto(${g.id})">Asignar</button></span></div>`).join('')}
   </div>`;
@@ -17259,7 +17282,7 @@ function renderGastos(){
       const suma=pt.length?r2(pt.reduce((s2,x)=>s2+(x.i||0),0)):null;
       const cuadra=suma==null||Math.abs(suma-r.monto)<=0.05;
       return `<tr${pt.length?` onclick="togglePartidas(${r.id})" style="cursor:pointer;"`:''}>
-      <td class="mono">${r.fecha}${r.fechaTicket&&r.fechaTicket!==r.fecha?`<br><span style="font-size:11.5px;color:var(--text3);">ticket ${r.fechaTicket}</span>`:''}</td>
+      <td class="mono">${fmtFecha(r.fecha)}${r.fechaTicket&&r.fechaTicket!==r.fecha?`<br><span style="font-size:11.5px;color:var(--text3);">ticket ${fmtFecha(r.fechaTicket)}</span>`:''}</td>
       <td><span class="badge xr">${catL[r.cat]||r.cat}</span></td>
       <td>${tipoBadge(r.tipoEstrategico,r.canal)}</td>
       <td>${esc(r.prov)||'—'}</td>
@@ -17480,7 +17503,7 @@ function renderNomina(){
       <td class="mono ag">${fmt(p.e2||0)}</td>
       <td class="mono at">${fmt(p.extras||0)}</td>
       <td class="mono fw7">${fmt(p.total)}</td>
-      <td class="mono" style="font-size:11.5px;color:var(--text2);">${p.fecha}</td>
+      <td class="mono" style="font-size:11.5px;color:var(--text2);">${fmtFecha(p.fecha)}</td>
       <td><span class="badge xg">Sí</span></td>
       <td style="display:flex;gap:4px;">
         <button class="btn bg bxs" onclick="editNomPago(${p.id})"><svg class="ic" viewBox="0 0 24 24"><use href="#i-edit"/></svg></button>
@@ -17682,7 +17705,7 @@ function renderVendedores(){
   if($('vend-kpis'))$('vend-kpis').innerHTML=`
     <div class="card" style="text-align:center;"><div class="ct">Total Ventas</div><div class="kv">${fmt(grandTotal)}</div></div>
     <div class="card" style="text-align:center;"><div class="ct">Transacciones</div><div class="kv teal">${grandCnt}</div></div>
-    <div class="card" style="text-align:center;"><div class="ct">Ticket Promedio</div><div class="kv gold">${fmt(grandCnt?grandTotal/grandCnt:0)}</div></div>
+    <div class="card" style="text-align:center;"><div class="ct">Ticket promedio</div><div class="kv gold">${fmt(grandCnt?grandTotal/grandCnt:0)}</div></div>
     <div class="card" style="text-align:center;"><div class="ct">Vendedores Activos</div><div class="kv blue">${arr.length}</div></div>`;
 
   if($('vend-cards'))$('vend-cards').innerHTML=arr.length===0?`<div class="card" style="text-align:center;color:var(--text3);padding:30px;">Sin ventas en este período</div>`:
@@ -17777,7 +17800,7 @@ window.cancelEditPedido=()=>{
 
 window.delPed=async id=>{
   const p=D.pedidos.find(x=>x.id===id);
-  if(p && !confirm(`¿Eliminar pedido?\n${p.nombre} · ${fmt(p.total)}\n${p.fecha}`)) return;
+  if(p && !confirm(`¿Eliminar pedido?\n${p.nombre} · ${fmt(p.total)}\n${fmtFecha(p.fecha)}`)) return;
   await fsDel('pedidos',id);toast('Eliminado');
 };
 // ══════════════════════════════════════════════════════════════
@@ -17920,7 +17943,7 @@ window.crearOrdenCompra=async(catOf)=>{
 
 window.recibirOrdenCompra=async id=>{
   const oc=D.ordenesCompra.find(x=>x.id===id); if(!oc) return;
-  if(!confirm(`¿Recibir orden completa del ${oc.fecha}?\n${oc.items.length} insumos se SUMARÁN al inventario.`)) return;
+  if(!confirm(`¿Recibir orden completa del ${fmtFecha(oc.fecha)}?\n${oc.items.length} insumos se SUMARÁN al inventario.`)) return;
   for(const item of oc.items){
     const inv=D.inventario.find(i=>i.id===item.insumoId);
     if(inv){
@@ -18010,7 +18033,7 @@ function renderProv(){
           oc.estado==='recibida'?'<span class="badge xg">Recibida</span>':'<span class="badge xr">Cancelada</span>';
         return `<div style="background:var(--surface2);border:1px solid var(--border);border-radius:var(--rsm);padding:10px;margin-bottom:7px;">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
-            <div><span class="mono" style="font-size:11.5px;">${oc.fecha}</span> ${badge} <span style="font-size:11.5px;color:var(--text3);">· ${oc.items.length} insumos${oc.categoria?' · '+(CAT_OFICIALES.find(c=>c.key===oc.categoria)?.nombre||oc.categoria):''} · ${oc.creadaPor||''}</span></div>
+            <div><span class="mono" style="font-size:11.5px;">${fmtFecha(oc.fecha)}</span> ${badge} <span style="font-size:11.5px;color:var(--text3);">· ${oc.items.length} insumos${oc.categoria?' · '+(CAT_OFICIALES.find(c=>c.key===oc.categoria)?.nombre||oc.categoria):''} · ${oc.creadaPor||''}</span></div>
             ${oc.estado==='pendiente'?`<div style="display:flex;gap:4px;">
               <button class="btn bsm" style="background:#25D366;color:#06351a;" onclick="enviarOrdenWA(${oc.id})">Enviar</button>
               <button class="btn bs bxs" onclick="copiarOrdenCompra(${oc.id})" title="Copiar el texto"><svg class="ic" viewBox="0 0 24 24"><use href="#i-list"/></svg> </button>
@@ -18051,7 +18074,7 @@ function renderProv(){
   };
   const rows=[...compras].sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||'')).slice(0,40);
   if($('pvtable'))$('pvtable').innerHTML=rows.length===0?`<tr><td colspan="5" style="color:var(--text3);text-align:center;padding:14px;">Sin compras registradas</td></tr>`:
-    rows.map(r=>`<tr><td class="mono">${r.fecha}</td><td>${esc(nombreProv(r))}</td><td><span class="badge xb">${esc(catL[r.cat]||r.cat)||'—'}</span></td><td class="mono" style="color:var(--text2);">${esc(r.ticket)||'—'}</td><td class="mono ar fw7">${fmt(r.monto)}</td></tr>`).join('');
+    rows.map(r=>`<tr><td class="mono">${fmtFecha(r.fecha)}</td><td>${esc(nombreProv(r))}</td><td><span class="badge xb">${esc(catL[r.cat]||r.cat)||'—'}</span></td><td class="mono" style="color:var(--text2);">${esc(r.ticket)||'—'}</td><td class="mono ar fw7">${fmt(r.monto)}</td></tr>`).join('');
   const hist=agrupar(compras);
   if($('pvfreq'))$('pvfreq').innerHTML=hist.length===0?`<p style="color:var(--text3);font-size:12.5px;">Sin historial</p>`:
     hist.slice(0,8).map(([n,v])=>`<div class="sr"><span style="font-size:12.5px;">${esc(n)}</span><span class="mono ar">${fmt(v)}</span></div>`).join('');
@@ -18708,7 +18731,7 @@ function _surtidoSugerido(){
   return {filas,revisar:revisar.slice(0,10),quitados,dudosos,desde,hasta,reponerHoy,
     total:r2(filas.reduce((a,x)=>a+(x.costo||0),0)),totalRepo:r2(repos.reduce((a,x)=>a+(x.reponer.costo||0),0))};
 }
-const fmtCant=(q,u)=>`${Number.isInteger(q)?q:q.toFixed(1)} ${u}`;
+const fmtCant=(q,u)=>`${(Number(q)||0).toLocaleString('es-MX',{maximumFractionDigits:1})} ${u}`;
 // En la unidad de compra (kg, L) para leer sin calculadora
 const enCompra=(f,q)=>q==null?'—':fmtCant(r2(q/(f.factor||1)),f.factor>1?f.u:(f.inv.unidadOf||f.inv.unit));
 const porProveedor=S=>{const m={}; S.filas.filter(f=>f.comprar>0).forEach(f=>(m[f.prov]??=[]).push(f)); return Object.entries(m);};
@@ -19450,13 +19473,13 @@ function renderDesechablesCard(){
         <button class="btn bp bsm" onclick="desechablesACompras()">Pasar a Compras</button>
         <button class="btn bs bsm" onclick="desechablesPedido()">Ya lo pedí</button></div></div>
     <p style="font-size:11.5px;color:var(--text3);margin:4px 0 8px;">Vasos, tapas, popotes, bolsas y bowls se piden juntos: unas ${P.pedidosAnio} veces al año en lugar de cada semana. ${estado}${P.ult?` · último pedido ${fmtFecha(P.ult)}`:''}. Si algo baja de su punto de reorden antes, se pide en la orden de la semana.</p>
-    <div style="overflow-x:auto;"><table class="tbl" style="font-size:12.5px;"><thead><tr><th>Artículo</th><th style="text-align:right;">Se usa al día</th><th style="text-align:right;">Hay</th><th style="text-align:right;">Pedir si baja de</th><th style="text-align:right;">Pedir</th><th style="text-align:right;">Aprox.</th></tr></thead>
+    ${plegable('desech',`Ver los ${P.filas.length} artículos`,`<div style="overflow-x:auto;"><table class="tbl" style="font-size:12.5px;"><thead><tr><th>Artículo</th><th style="text-align:right;">Se usa al día</th><th style="text-align:right;">Hay</th><th style="text-align:right;">Pedir si baja de</th><th style="text-align:right;">Pedir</th><th style="text-align:right;">Aprox.</th></tr></thead>
     <tbody>${P.filas.map(x=>`<tr><td>${esc(x.inv.nombre)}${x.bajo?' <span class="badge xr">pedir ya</span>':''}</td>
       <td class="mono" style="text-align:right;">${cantTxt(x.d,x.inv.unit)}</td>
       <td class="mono" style="text-align:right;">${cantTxt(x.hay,x.inv.unit)}</td>
       <td class="mono" style="text-align:right;">${cantTxt(x.rop,x.inv.unit)}</td>
       <td class="mono fw7" style="text-align:right;">${x.comprar>0?fmtCant(x.comprar,x.u):'nada'}</td>
-      <td class="mono" style="text-align:right;">${x.comprar>0?fmt(x.costo):''}</td></tr>`).join('')}</tbody></table></div>
+      <td class="mono" style="text-align:right;">${x.comprar>0?fmt(x.costo):''}</td></tr>`).join('')}</tbody></table></div>`)}
     <div style="font-size:12.5px;margin-top:6px;text-align:right;">Total aprox. <b>${fmt(P.total)}</b></div>
   </div>`;
 }
@@ -19627,7 +19650,7 @@ function renderSurtidoCard(){
         <button class="btn bs bsm" onclick="surtidoCopiar()"><svg class="ic" viewBox="0 0 24 24"><use href="#i-list"/></svg> WhatsApp</button>
       </div></div>
     <p style="font-size:11.5px;color:var(--text3);margin:4px 0 8px;"><b>Se usa/semana</b> = consumo REAL de los conteos (lo que había + lo que llegó − lo que quedó, ${S.desde} a ${S.hasta}); si un artículo no tiene suficientes conteos, se usa la receta. Se compra lo de la semana + stock de seguridad (según cuánto varía el consumo; ve la pestaña Control) − lo que hay. Lo perecedero se parte según cuántos días dura: el sábado solo lo que se usa antes de que caduque y el resto se repone el día que dice (modelo de programación lineal, nov-2026: −7.4% del costo y sin merma). ≈ <b>${fmt(S.total)}</b> el sábado${S.totalRepo?` + <b>${fmt(S.totalRepo)}</b> entre semana`:''}, a los últimos precios.</p>
-    ${S.filas.length?`<div style="overflow-x:auto;"><table class="tbl" style="font-size:12.5px;"><thead><tr><th>Artículo</th><th style="text-align:right;">Se usa / sem</th><th style="text-align:right;">Receta</th><th style="text-align:right;">Compras</th><th style="text-align:right;">Hay</th><th style="text-align:right;">Sábado</th><th style="text-align:right;">Reponer</th><th style="text-align:right;">≈ $ sáb</th><th></th></tr></thead><tbody>${filas}</tbody></table></div>`:'<p style="font-size:12.5px;color:var(--accent);">Hay de todo para la semana.</p>'}
+    ${S.filas.length?plegable('surtido',`Ver los ${S.filas.length} artículos`,`<div style="overflow-x:auto;"><table class="tbl" style="font-size:12.5px;"><thead><tr><th>Artículo</th><th style="text-align:right;">Se usa / sem</th><th style="text-align:right;">Receta</th><th style="text-align:right;">Compras</th><th style="text-align:right;">Hay</th><th style="text-align:right;">Sábado</th><th style="text-align:right;">Reponer</th><th style="text-align:right;">≈ $ sáb</th><th></th></tr></thead><tbody>${filas}</tbody></table></div>`):'<p style="font-size:12.5px;color:var(--accent);">Hay de todo para la semana.</p>'}
     ${porDiaRepo(S).length?`<div style="margin-top:10px;padding:10px 12px;background:var(--surface2);border-radius:var(--rsm);font-size:12.5px;">
       <b>Reponer entre semana</b> <span style="color:var(--text3);">· ≈ ${fmt(S.totalRepo)} · lo que caduca antes del viernes no se compra el sábado</span>
       ${porDiaRepo(S).map(([d,arr])=>`<div style="margin-top:4px;"><b style="text-transform:capitalize;">${d}:</b> ${arr.map(f=>`${esc(f.inv.nombre)} ${fmtCant(f.reponer.q,f.reponer.u)}`).join(' · ')}</div>`).join('')}
@@ -19930,6 +19953,24 @@ function calcCierreDia(fecha){
     faltante,sobrante,neto:r2(faltante+sobrante)};
 }
 // 1250 g → "1.25 kg"; 3 pz → "3 pz". Para leer sin calculadora.
+// Cantidad para PEDIR, redondeada como se compra (v16.16): 9975 g → "10 kg",
+// 3.33 pz → "4 pz", 1.25 kg → "1.5 kg". Nunca ".0" ni gramos sueltos.
+function cantPedir(q,unit){
+  const n=Math.max(0,Number(q)||0), u=normUnit(unit||''), num=x=>x.toLocaleString('es-MX',{maximumFractionDigits:1});
+  if(u==='g'||u==='ml'){ const g=u==='g'?'kg':'L';
+    if(n>=1000) return `${num(Math.ceil(n/500)/2)} ${g}`;
+    return `${Math.max(50,Math.ceil(n/50)*50)} ${u}`; }
+  if(u==='kg'||u==='l') return `${num(Math.max(.5,Math.ceil(n*2)/2))} ${u==='l'?'L':'kg'}`;
+  return `${num(Math.max(1,Math.ceil(n-0.05)))} ${unit||''}`.trim();
+}
+// Secciones largas que se pliegan en teléfono (v16.16): abiertas en
+// computadora, cerradas en teléfono; recuerda lo que el usuario abrió.
+const _plEstado={};
+function plegable(k,resumen,cuerpo){
+  const abierto=k in _plEstado?_plEstado[k]:innerWidth>720;
+  return `<details class="pleg" data-pl="${k}" ${abierto?'open':''} ontoggle="_plEstado[this.dataset.pl]=this.open"><summary>${resumen}</summary>${cuerpo}</details>`;
+}
+window._plEstado=_plEstado;
 function cantTxt(q,unit){
   const n=Number(q)||0, u=normUnit(unit||'');
   if(u==='g'&&Math.abs(n)>=1000) return `${r2(n/1000)} kg`;
@@ -20366,7 +20407,7 @@ function renderInvDashboard(){
     html+=`<div class="card" style="margin-bottom:12px;border-left:4px solid var(--red);">
       <div class="sh">
         <span class="ct" style="margin-bottom:0;color:var(--red);">Compras urgentes (${bajos.length})</span>
-        <div style="display:flex;gap:5px;">
+        <div style="display:flex;gap:5px;flex-wrap:wrap;">
           <button class="btn bp bsm" onclick="crearOrdenCompra()"><svg class="ic" viewBox="0 0 24 24"><use href="#i-receipt"/></svg> Orden de compra completa</button>
           <button class="btn bs bsm" onclick="crearOrdenCompra('frutas_verduras')">Fruta y verdura</button>
           <button class="btn bs bsm" onclick="crearOrdenCompra('desechables')">Desechables</button>
@@ -20376,7 +20417,7 @@ function renderInvDashboard(){
         </div>
       </div>
       <div style="display:flex;flex-direction:column;gap:6px;margin-top:10px;">
-        ${bajos.map(p=>{
+        ${(f=>f.slice(0,6).join('')+(f.length>6?plegable('urgentes',`Ver los otros ${f.length-6}`,`<div style="display:flex;flex-direction:column;gap:6px;">${f.slice(6).join('')}</div>`):''))(bajos.map(p=>{
           const stock=invStockHoy(p.id)??p.qty??0;
           const min=p.min||0;
           const sugerido=invMinimoSugerido(p.id);
@@ -20384,13 +20425,13 @@ function renderInvDashboard(){
           return `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:var(--surface);border-radius:6px;">
             <div>
               <strong style="font-size:13.5px;">${p.nombre}</strong>
-              <div style="font-size:11.5px;color:var(--text3);">Tienes: <strong class="ar">${stock} ${p.unidadOf||p.unit||''}</strong> · Mínimo: ${min}</div>
+              <div style="font-size:11.5px;color:var(--text3);">Tienes: <strong class="ar">${cantTxt(stock,p.unidadOf||p.unit)}</strong> · Mínimo: ${cantTxt(min,p.unidadOf||p.unit)}</div>
             </div>
             <div style="text-align:right;">
-              <div class="mono ar fw7" style="font-size:13.5px;">Pedir ~${recomendar.toFixed(1)} ${p.unidadOf||p.unit||''}</div>
+              <div class="mono ar fw7" style="font-size:13.5px;">Pedir ${cantPedir(recomendar,p.unidadOf||p.unit)}</div>
             </div>
           </div>`;
-        }).join('')}
+        }))}
       </div>
     </div>`;
   }
@@ -20418,11 +20459,11 @@ function renderInvDashboard(){
         return `<div style="display:flex;justify-content:space-between;align-items:center;padding:7px 10px;background:${urg?'#3a1c1c22':'var(--surface2)'};border-radius:6px;margin-bottom:5px;border-left:3px solid ${urg?'var(--red)':'var(--gold)'};">
           <div>
             <strong style="font-size:12.5px;">${p.nombre}</strong>
-            <div style="font-size:11.5px;color:var(--text3);">Stock: ${stock} ${p.unidadOf||p.unit||''} · consume ~${consumo.toFixed(2)}/día</div>
+            <div style="font-size:11.5px;color:var(--text3);">Hay ${cantTxt(stock,p.unidadOf||p.unit)} · se usan ${cantTxt(consumo,p.unidadOf||p.unit)} al día</div>
           </div>
           <div style="text-align:right;">
             <div class="mono fw7" style="color:${urg?'var(--red)':'var(--gold)'};font-size:13.5px;">${dias<1?'¡HOY!':Math.floor(dias)+' día'+(Math.floor(dias)!==1?'s':'')}</div>
-            <div style="font-size:11.5px;color:var(--text3);">pedir ~${sugerido} ${p.unidadOf||p.unit||''}</div>
+            <div style="font-size:11.5px;color:var(--text3);">pedir ${cantPedir(sugerido,p.unidadOf||p.unit)}</div>
           </div>
         </div>`;
       }).join('')}
@@ -20431,8 +20472,8 @@ function renderInvDashboard(){
 
   // Tabla completa
   html+=`<div class="card">
-    <div class="ct">Inventario Completo (${items.length} productos)</div>
-    <div class="tw" style="margin-top:10px;">
+    <div class="ct">Inventario completo (${items.length} productos)</div>
+    ${plegable('invcompleto','Ver la tabla',`<div class="tw" style="margin-top:10px;">
       <table class="tbl">
         <thead><tr>
           <th>Producto</th>
@@ -20478,7 +20519,7 @@ function renderInvDashboard(){
         }).join('')}
         </tbody>
       </table>
-    </div>
+    </div>`)}
     <div style="margin-top:10px;font-size:11.5px;color:var(--text3);">Tip: el botón de la diana aplica el mínimo sugerido (1.5× consumo promedio de 14 días)</div>
   </div>`;
 
@@ -20518,7 +20559,7 @@ function renderInvHistorial(){
       <table class="tbl">
         <thead><tr>
           <th style="position:sticky;left:0;background:var(--surface);">Producto</th>
-          ${dias.map(d=>`<th style="font-size:11.5px;text-align:center;">${d.slice(5)}</th>`).join('')}
+          ${dias.map(d=>`<th style="font-size:11.5px;text-align:center;">${fmtFechaC(d)}</th>`).join('')}
           <th>Prom. consumo</th>
         </tr></thead>
         <tbody>
@@ -20568,7 +20609,7 @@ function renderInvAdmin(){
       <div style="display:flex;gap:6px;flex-wrap:wrap;">
         <button class="btn bp bsm" onclick="invDedupePorNombre()" title="Detecta nombres duplicados y deja solo 1 (el que tiene inventario)" style="font-weight:700;"><svg class="ic" viewBox="0 0 24 24"><use href="#i-wrench"/></svg> Eliminar duplicados</button>
         <button class="btn bbl bsm" onclick="invRecategorizar()" title="Mueve productos a su categoría correcta (por ejemplo, vasos a desechables)" style="font-weight:700;">Recategorizar</button>
-        <button class="btn bor bsm" onclick="invLimpiarDuplicados()" title="Buscar nombres similares (con aliases) y mergearlos"><svg class="ic" viewBox="0 0 24 24"><use href="#i-list"/></svg> Mergear similares</button>
+        <button class="btn bor bsm" onclick="invLimpiarDuplicados()" title="Busca insumos con nombre parecido y los junta en uno"><svg class="ic" viewBox="0 0 24 24"><use href="#i-list"/></svg> Juntar repetidos</button>
         <button class="btn bd bsm" onclick="invMostrarSoloOficiales()" title="Eliminar todo lo que no esté en el Excel oficial"><svg class="ic" viewBox="0 0 24 24"><use href="#i-wrench"/></svg> Solo oficiales</button>
       </div>
     </div>
@@ -20814,7 +20855,7 @@ function populateRelojSemanas(){
   }
   sel.innerHTML=weeks.map((w,i)=>{
     const end=new Date(w+'T12:00:00'); end.setDate(end.getDate()+6);
-    const lbl=`${w.slice(5)} al ${localDate(end).slice(5)}${i===0?' (Esta semana)':''}`;
+    const lbl=`${fmtFechaC(w)} al ${fmtFechaC(localDate(end))}${i===0?' (Esta semana)':''}`;
     return `<option value="${w}">${lbl}</option>`;
   }).join('');
   if(cur&&weeks.includes(cur)) sel.value=cur;
@@ -21046,7 +21087,7 @@ function renderReloj(){
     for(let i=0;i<7;i++){
       const isToday=empData[0]?.days[i]?.fecha===td;
       rows+=`<tr style="${isToday?'background:rgba(46,125,50,.06);':''}">`;
-      rows+=`<td class="mono" style="font-weight:700;font-size:11.5px;">${dayNames[i]}<br><span style="font-size:11.5px;color:var(--text3);">${empData[0]?.days[i]?.fecha?.slice(5)||''}</span></td>`;
+      rows+=`<td class="mono" style="font-weight:700;font-size:11.5px;">${dayNames[i]}<br><span style="font-size:11.5px;color:var(--text3);">${fmtFechaC(empData[0]?.days[i]?.fecha)}</span></td>`;
       empData.forEach(ed=>{
         const d=ed.days[i];
         // Sáb y dom son descanso (El Huerto abre lun-vie): se marcan como
@@ -21166,7 +21207,7 @@ function kpiCard({titulo, valor, valorFmt, target, targetFmt, mejor='mayor', sub
   return `<div class="kpi-card ${sem.claseCard}">
     <div class="kpi-title"><span>${titulo}</span><span>${sem.icono}</span></div>
     <div class="kpi-value" style="${sem.estado!=='neutral'?'color:'+sem.color:''}">${valorFmt}</div>
-    ${target!=null?`<div class="kpi-target">▶ Target: ${targetFmt}</div>`:''}
+    ${target!=null?`<div class="kpi-target">Meta: ${targetFmt}</div>`:''}
     ${deltaPct!=null?`<span class="kpi-delta ${deltaClass}">${deltaTxt}</span>`:''}
     ${subtexto?`<div class="kpi-trend">${subtexto}</div>`:''}
     ${info?`<div class="kpi-info">${info}</div>`:''}
@@ -21208,9 +21249,9 @@ function renderKpiComerciales(fechas){
   const top5=Object.entries(prodCount).sort((a,b)=>b[1]-a[1]).slice(0,5);
 
   let html=`<div class="kpi-grid">
-    ${kpiCard({titulo:'Ticket Promedio',valor:ticketProm,valorFmt:fmt(ticketProm),target:T.ticketPromedio,targetFmt:'$'+T.ticketPromedio,mejor:'mayor'})}
-    ${kpiCard({titulo:'Tickets / día (avg)',valor:ticketsPorDia,valorFmt:ticketsPorDia.toFixed(1),target:null,info:`${numTickets} tickets en ${diasVenta} días con venta`})}
-    ${kpiCard({titulo:'Clientes Únicos',valor:clientesUnicos,valorFmt:String(clientesUnicos),target:null,info:'Identificados por tel/nombre'})}
+    ${kpiCard({titulo:'Ticket promedio',valor:ticketProm,valorFmt:fmt(ticketProm),target:T.ticketPromedio,targetFmt:'$'+T.ticketPromedio,mejor:'mayor'})}
+    ${kpiCard({titulo:'Tickets al día (promedio)',valor:ticketsPorDia,valorFmt:ticketsPorDia.toFixed(1),target:null,info:`${numTickets} tickets en ${diasVenta} días con venta`})}
+    ${kpiCard({titulo:'Clientes distintos',valor:clientesUnicos,valorFmt:String(clientesUnicos),target:null,info:'Identificados por tel/nombre'})}
     ${kpiCard({titulo:'Conversión a Combo',valor:conversionCombo,valorFmt:conversionCombo.toFixed(1)+'%',target:T.conversionCombo,targetFmt:T.conversionCombo+'%',mejor:'mayor',info:`${ventasConCombo} de ${numTickets} tickets incluyen combo`})}
     ${kpiCard({titulo:"% Ventas Pal'…",valor:pctPal,valorFmt:pctPal.toFixed(1)+'%',target:T.pctVentasPal,targetFmt:T.pctVentasPal+'%',mejor:'mayor',info:'Línea estratégica de smoothies'})}
   </div>`;
@@ -21548,7 +21589,7 @@ function renderKpiFinancieros(fechas){
           <div title="Ventas: ${fmt(m.ventas)}" style="flex:1;background:var(--accent);border-radius:3px 3px 0 0;height:${Math.round(m.ventas/maxV*100)}%;min-height:2px;"></div>
           <div title="Gastos: ${fmt(m.gastos)}" style="flex:1;background:var(--red);border-radius:3px 3px 0 0;height:${Math.round(m.gastos/maxV*100)}%;min-height:2px;"></div>
         </div>
-        <span style="font-size:11.5px;color:var(--text3);font-family:var(--ui);font-variant-numeric:tabular-nums;">${m.mes.slice(5)}</span>
+        <span style="font-size:11.5px;color:var(--text3);font-family:var(--ui);font-variant-numeric:tabular-nums;">${MESES_ES[+m.mes.slice(5)-1]||m.mes.slice(5)}</span>
       </div>`).join('')}
     </div>
     <div style="font-size:11.5px;color:var(--text3);text-align:center;">Ventas · Gastos</div>
@@ -21605,7 +21646,7 @@ window.kpiGuardarTargets=async()=>{
   CFG.kpiTargets=nuevos;
   guardarCFG();
   $('kpi-targets-modal').style.display='none';
-  toast('Targets actualizados',2000);
+  toast('Metas guardadas',2000);
   renderKPIs();
 };
 
@@ -21758,7 +21799,7 @@ function renderMiPerfil(){
       } else {
         $('mp-ventas-tabla').innerHTML=`<table class="tbl"><thead><tr><th>Fecha</th><th>Hora</th><th>Ticket</th><th>Productos</th><th>Método</th><th>Total</th></tr></thead><tbody>`+
           misVentas.slice(0,50).map(v=>`<tr>
-            <td class="mono" style="font-size:11.5px;">${v.fecha}</td>
+            <td class="mono" style="font-size:11.5px;">${fmtFecha(v.fecha)}</td>
             <td class="mono" style="font-size:11.5px;">${v.hora}</td>
             <td class="mono" style="font-size:11.5px;">${v.ticket}</td>
             <td style="font-size:11.5px;">${v.items.length} items</td>
@@ -21793,7 +21834,7 @@ window.pdfReporteHoras=()=>{
   const head=[['Día',...empData.flatMap(ed=>[ed.emp.nombre+' Entrada',ed.emp.nombre+' Salida',ed.emp.nombre+' Horas'])]];
   const body=[];
   for(let i=0;i<7;i++){
-    const row=[dayNames[i]+' '+empData[0]?.days[i]?.fecha?.slice(5)];
+    const row=[dayNames[i]+' '+fmtFechaC(empData[0]?.days[i]?.fecha)];
     empData.forEach(ed=>{
       const d=ed.days[i];
       row.push(d.entrada||'—',d.salida||'—',fmtMins(d.mins));
@@ -23131,7 +23172,7 @@ function renderDashboard(){
     const gas=gastoOperSemana(w);
     const nomW=D.nomPagos.find(p=>p.semana===w);
     const nomWt=nomW?nomW.total:getNominaSemanal(w).reduce((s,e)=>s+e.totalSem,0);
-    return {l:w.slice(5),ing,gas,nom:nomWt};
+    return {l:fmtFechaC(w),ing,gas,nom:nomWt};
   });
   const maxV=Math.max(...wdata.map(w=>Math.max(w.ing,w.gas+w.nom)),1);
   if($('db-chart'))$('db-chart').innerHTML=wdata.map(w=>`<div class="bc">
@@ -23426,7 +23467,7 @@ window.pdfDashboard=()=>{
   // Header
   doc.setFillColor(11,20,9); doc.rect(0,0,W,32,'F');
   doc.setTextColor(126,200,80); doc.setFontSize(22); doc.setFont('helvetica','bold'); doc.text(marca(),14,14);
-  doc.setFontSize(12); doc.setTextColor(232,201,106); doc.text('Dashboard — Reporte Completo',14,23);
+  doc.setFontSize(12); doc.setTextColor(232,201,106); doc.text('Panel — Reporte completo',14,23);
   doc.setFontSize(9); doc.setTextColor(180,180,180); doc.setFont('helvetica','normal');
   doc.text(`Período: ${label}  |  Generado: ${today()}`,W-14,14,{align:'right'});
   y=42;
@@ -23470,7 +23511,7 @@ window.pdfDashboard=()=>{
   // Footer
   const pc=doc.internal.getNumberOfPages();for(let i=1;i<=pc;i++){doc.setPage(i);doc.setFontSize(7);doc.setTextColor(80,80,80);doc.setFont('helvetica','normal');doc.text(`${marca()} · ${label} · Pág ${i}/${pc}`,W/2,doc.internal.pageSize.getHeight()-8,{align:'center'});}
   doc.save(`${marcaPlano()}_Dashboard_${p}_${today()}.pdf`);
-  toast('Dashboard PDF descargado');
+  toast('Panel en PDF descargado');
 };
 
 // ══ HOJA DE COMPRAS IMPRIMIBLE ══
@@ -23583,13 +23624,13 @@ window.plPDF=()=>{
   doc.setFontSize(10);doc.setTextColor(217,72,28);
   doc.text('ESTADO DE RESULTADOS (P&L)',W/2,23,{align:'center'});
   doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.setTextColor(110);
-  doc.text(`Período: ${label}  ·  ${CFG.rfc?'RFC '+CFG.rfc+'  ·  ':''}Generado ${today()}  ·  Método devengado (COGS por consumo)`,W/2,29,{align:'center'});
+  doc.text(`Período: ${label}  ·  ${CFG.rfc?'RFC '+CFG.rfc+'  ·  ':''}Generado ${today()}  ·  Costo de insumos por consumo`,W/2,29,{align:'center'});
   doc.setDrawColor(126,200,80);doc.setLineWidth(.7);doc.line(14,33,W-14,33);
   doc.autoTable({startY:38,
     head:[['Concepto','Importe','% Ingresos']],
     body:[
       ['Ventas',fmt(ing),'100%'],
-      ['(−) Costo de insumos — COGS'+(cobert<100?` (cobertura ${cobert}%)`:''),'−'+fmt(cogs),pc(cogs)],
+      ['(−) Costo de insumos'+(cobert<100?` (cobertura ${cobert}%)`:''),'−'+fmt(cogs),pc(cogs)],
       [{content:'= UTILIDAD BRUTA',styles:{fontStyle:'bold'}},{content:fmt(bruta),styles:{fontStyle:'bold'}},{content:pc(bruta),styles:{fontStyle:'bold'}}],
       ...(com>0?[[`(−) Comisión terminal Mercado Pago (${pctComisionTxt()} de tarjeta)`,'−'+fmt(com),pc(com)]]:[]),
       ['(−) Nómina'+(nomPend>0?' (incluye pendiente estimada)':''),'−'+fmt(nom),pc(nom)],
@@ -23608,9 +23649,9 @@ window.plPDF=()=>{
   doc.autoTable({startY:y,
     head:[['Indicador','Valor','Benchmark','Estado']],
     body:[
-      ['Prime Cost (insumos + nómina)',ing>0?primePct+'%':'—','≤ 60%',ing>0?(primePct<=60?'Sano':'Alto'):'—'],
+      ['Costo primo (insumos + nómina)',ing>0?primePct+'%':'—','≤ 60%',ing>0?(primePct<=60?'Sano':'Alto'):'—'],
       ['Food Cost',ing>0?pc(cogs):'—','28 – 35%',ing>0?((cogs/ing*100)<=35?'Sano':'Alto'):'—'],
-      ['Labor Cost',ing>0?laborPct+'%':'—','≤ 30%',ing>0?(laborPct<=30?'Sano':'Alto'):'—'],
+      ['Costo de nómina',ing>0?laborPct+'%':'—','≤ 30%',ing>0?(laborPct<=30?'Sano':'Alto'):'—'],
       ['Margen bruto',mBruta+'%','≥ 60%',mBruta>=60?'Sano':'Revisar'],
       ['Ticket promedio',fmt(ticket),'—',ventas.length+' tickets'],
       ['Ventas por día',fmt(ing/dias),'—',dias+' día(s) operados'],
@@ -23621,7 +23662,7 @@ window.plPDF=()=>{
     margin:{left:14,right:14}});
   y=doc.lastAutoTable.finalY+8;
   doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(120);
-  doc.text(`Notas: COGS por consumo real (costo congelado al momento de cada venta; cobertura de costeo ${cobert}%). Las compras de`,14,y);
+  doc.text(`Notas: costo de insumos por consumo real (costo congelado al momento de cada venta; cobertura de costeo ${cobert}%). Las compras de`,14,y);
   doc.text(`inventario del período (${fmt(insumosCash)}) son salida de caja, no costo devengado. Registros auditables en bitácora inmutable.`,14,y+4);
   doc.text(`Gasto operativo base declarado: ${fmt(gastoSemBase())} por semana sin nómina (${fmt(baseP)} en este período).${opexNoCap>0?` Se estimaron ${fmt(opexNoCap)} sin capturar.`:' Período capturado completo.'}`,14,y+8);
   doc.setFontSize(7);doc.setTextColor(150);
@@ -23835,7 +23876,7 @@ function renderSaludDatos(){
   const fila=(icono,titulo,mal,detalle,accion)=>`
     <div class="sr" style="align-items:flex-start;">
       <span style="font-size:12.5px;display:flex;gap:7px;align-items:flex-start;">
-        <span>${mal?'':'Sí'}</span>
+        <span class="badge ${mal?'xr':'xg'}" style="flex-shrink:0;min-width:58px;text-align:center;">${mal?'Revisar':'Bien'}</span>
         <span><b>${titulo}</b><br><span style="font-size:11.5px;color:var(--text3);line-height:1.5;">${detalle}</span></span>
       </span>
       <span style="flex-shrink:0;margin-left:10px;">${mal&&accion?accion:''}</span>
@@ -23855,7 +23896,7 @@ function renderSaludDatos(){
       h.sinVendedorReciente?`${h.sinVendedorReciente} en los últimos 30 días (${h.sinVendedor} en todo el histórico) — sin esto no se puede repartir propina ni medir productividad.`
         :`Todas las ventas recientes tienen vendedora.${h.sinVendedor?` (${h.sinVendedor} antiguas sin asignar)`:''}`)+
     fila('','Ventas sin costo de insumos',h.sinFoodCost,
-      h.ventasRecientes?`${h.sinFoodCost} de ${h.ventasRecientes} en los últimos 30 días (${Math.round((1-h.sinFoodCost/h.ventasRecientes)*100)}% costeado) — las que faltan no entran al COGS ni al margen.`
+      h.ventasRecientes?`${h.sinFoodCost} de ${h.ventasRecientes} en los últimos 30 días (${Math.round((1-h.sinFoodCost/h.ventasRecientes)*100)}% costeado) — las que faltan no entran al costo ni al margen.`
         :'Sin ventas en los últimos 30 días.',
       `<button class="btn bs bxs" onclick="go('recetas')">Recetas</button>`)+
     fila('','Insumos sin precio',h.insumosSinPrecio.length,
@@ -23913,9 +23954,12 @@ function calcEventosAtencion(){
     ir:'caja'});
   // 4. Agotados que frenan venta (solo lo que entra en recetas)
   const enReceta=new Set(D.recetas.flatMap(r=>(r.ings||[]).map(i=>i.invId)).filter(x=>x!=null));
-  const agotados=D.inventario.filter(i=>enReceta.has(i.id)&&(i.qty||0)<=0);
+  // v16.16: los que además se siguen vendiendo ya salen en su propio aviso
+  // ("en cero y se siguen vendiendo"); aquí solo los demás, para no repetir.
+  let yaAvisados=new Set(); try{ yaAvisados=new Set(insumosEnCero().map(x=>x.inv.id)); }catch(e){}
+  const agotados=D.inventario.filter(i=>enReceta.has(i.id)&&(i.qty||0)<=0&&!yaAvisados.has(i.id));
   if(agotados.length) ev.push({t:'agotado',icon:'',sev:'media',
-    txt:`${agotados.length} insumo(s) de receta en CERO`,
+    txt:yaAvisados.size?`Otros ${agotados.length} insumo${agotados.length===1?'':'s'} de receta en cero`:`${agotados.length} insumo${agotados.length===1?'':'s'} de receta en cero`,
     det:agotados.slice(0,8).map(i=>i.nombre),
     ir:'inventario'});
   return ev;
@@ -25312,7 +25356,7 @@ function renderReportes(){
     ${ingSubs>0?`<div class="sr"><span style="font-size:12.5px;">Suscripciones</span><span class="mono ab">+${fmt(ingSubs)}</span></div>`:''}
     <div class="sr fw7"><span style="font-size:12.5px;">= Ingresos</span><span class="mono ag" style="font-size:13.5px;">${fmt(_ing)}</span></div>
     <div class="div"></div>
-    <div class="sr"><span style="font-size:12.5px;">Costo de insumos (COGS)</span><span class="mono ar">−${fmt(_cogs)} <span style="color:var(--text3);font-size:11.5px;">${_pct(_cogs)}</span></span></div>
+    <div class="sr"><span style="font-size:12.5px;">Costo de insumos</span><span class="mono ar">−${fmt(_cogs)} <span style="color:var(--text3);font-size:11.5px;">${_pct(_cogs)}</span></span></div>
     ${_cobert<100?`<div class="sr"><span style="font-size:11.5px;color:var(--text3);padding-left:14px;">cobertura de costeo: ${_cobert}% de las ventas</span><span></span></div>`:''}
     <div class="sr fw7"><span style="font-size:12.5px;">= Utilidad bruta</span><span class="mono ${_bruta>=0?'ag':'ar'}" style="font-size:13.5px;">${fmt(_bruta)} <span style="font-size:11.5px;color:var(--text2);">${_mBruta}%</span></span></div>
     <div class="div"></div>
@@ -25326,7 +25370,7 @@ function renderReportes(){
     <div class="sr fw7" style="font-size:13.5px;"><span>UTILIDAD OPERATIVA</span><span class="mono ${_oper>=0?'at':'ar'}" style="font-size:16px;">${fmt(_oper)}</span></div>
     <div class="sr"><span style="font-size:11.5px;color:var(--text2);">Margen operativo</span><span class="mono ${_mOper>=0?'ay':'ar'}">${_mOper}%</span></div>
     <div style="border-top:1px dashed var(--border);margin-top:8px;padding-top:7px;font-size:11.5px;color:var(--text3);line-height:1.6;">
-      Compras de inventario del período (caja): <b>${fmt(_insumosCash)}</b> — no se restan aquí: el consumo real ya está en COGS<br>
+      Compras de inventario del período (caja): <b>${fmt(_insumosCash)}</b> — no se restan aquí: el consumo real ya está en el costo de insumos<br>
       Flujo de caja del período (todo lo pagado): <b class="${_flujo>=0?'ag':'ar'}">${fmt(_flujo)}</b><br>
       ${(()=>{const sn=empsActivos().filter(e=>!(e.base>0)&&!(e.bonoCierre>0));return sn.length?`<b class="ao">${sn.map(e=>e.nombre).join(', ')}</b> ${sn.length>1?'siguen activos y no tienen':'sigue en el equipo y no tiene'} sueldo capturado: el costo laboral sale más bajo de lo real.<br>`:'';})()}
       Gasto base: <b>${fmt(gastoSemBase())}/semana</b> sin nómina, ${fmt(baseP)} para este período (${diasHabilesPeriodo(p,fechas)} día(s) hábil(es)). Capturado: <b>${fmt(gd.sinNomina)}</b>.${gasNoCap>0?` Faltan <b class="ao">${fmt(gasNoCap)}</b> por capturar.`:' Período completo '}
@@ -25335,7 +25379,7 @@ function renderReportes(){
   if($('rp-waterfall')){
     const filas=[
       ['Ingresos',_ing,'var(--accent)'],
-      ['− COGS',-_cogs,'var(--red)'],
+      ['− Costo de insumos',-_cogs,'var(--red)'],
       ['Utilidad bruta',_bruta,'#2e7d32'],
       ..._com>0?[['− Comisión terminal',-_com,'var(--red)']]:[],
       ['− Nómina',-_nom,'var(--red)'],
@@ -25369,8 +25413,8 @@ function renderReportes(){
       <div class="ct">${l}</div><div class="kv ${ok===null?'':ok?'ag':'red'}">${v}</div>
       <div style="font-size:11.5px;color:var(--text3);margin-top:2px;">${sub}</div></div>`;
     $('rp-dir').innerHTML=
-      kk('Prime Cost',_ing>0?_primePct+'%':'—',_ing>0?_primePct<=60:null,'insumos + nómina · sano ≤ 60%')+
-      kk('Labor Cost',_ing>0?_laborPct+'%':'—',_ing>0?_laborPct<=30:null,'nómina / ventas · sano ≤ 30%')+
+      kk('Costo primo',_ing>0?_primePct+'%':'—',_ing>0?_primePct<=60:null,'insumos + nómina · sano ≤ 60%')+
+      kk('Costo de nómina',_ing>0?_laborPct+'%':'—',_ing>0?_laborPct<=30:null,'nómina / ventas · sano ≤ 30%')+
       kk('Punto de equilibrio',_breakEven!=null?fmt(_breakEven)+'/día':'—',_breakEven!=null?(_ing/_dias)>=_breakEven:null,`vendes ${fmt(_ing/_dias)}/día en ${_dias} día(s)`)+
       kk('Ticket promedio',fmt(_ticket),null,ventas.length+' tickets · '+Math.round(ventas.length/_dias)+'/día');
   }
@@ -25390,7 +25434,7 @@ function renderReportes(){
     Object.entries(bC).sort((a,b)=>b[1]-a[1]).map(([c,v])=>{const pct=gasT?Math.round(v/gasT*100):0;return `<div style="margin-bottom:8px;"><div style="display:flex;justify-content:space-between;margin-bottom:3px;"><span style="font-size:12.5px;">${catL[c]||c}</span><span class="mono ar" style="font-size:11.5px;">${pct}% — ${fmt(v)}</span></div><div class="prog"><div class="pf" style="background:var(--red);width:${pct}%;"></div></div></div>`;}).join('');
   // Gráfica 6 semanas
   const weeks=getRecentWeeks(6);
-  const wdata=weeks.map(w=>{const wd=getWDays(w);const vw=D.ventas.filter(v=>wd.includes(v.fecha)&&!v.anulada).reduce((s,v)=>s+v.total,0);const cw=D.caja.filter(c=>wd.includes(c.fecha)).reduce((s,c)=>s+c.total,0);const ing=Math.max(vw,cw);const gas=gastoOperSemana(w);return {l:w.slice(5),ing,gas};});
+  const wdata=weeks.map(w=>{const wd=getWDays(w);const vw=D.ventas.filter(v=>wd.includes(v.fecha)&&!v.anulada).reduce((s,v)=>s+v.total,0);const cw=D.caja.filter(c=>wd.includes(c.fecha)).reduce((s,c)=>s+c.total,0);const ing=Math.max(vw,cw);const gas=gastoOperSemana(w);return {l:fmtFechaC(w),ing,gas};});
   const maxV=Math.max(...wdata.map(w=>Math.max(w.ing,w.gas)),1);
   if($('rp-chart'))$('rp-chart').innerHTML=wdata.map(w=>`<div class="bc"><div style="display:flex;gap:3px;align-items:flex-end;height:120px;width:100%;"><div class="bv bi" style="height:${Math.max(Math.round(w.ing/maxV*100),2)}%;flex:1;" title="${fmt(w.ing)}"></div><div class="bv be" style="height:${Math.max(Math.round(w.gas/maxV*100),2)}%;flex:1;" title="${fmt(w.gas)}"></div></div><span class="bl">${w.l}</span></div>`).join('');
 
@@ -25407,7 +25451,7 @@ function renderReportes(){
     const done=ventas.filter(v=>v.prep?.estado==='entregada'&&v.prep.tsEntrega);
     const servProm=done.length?done.reduce((s,v)=>s+(v.prep.tsEntrega-(v.tsCobro||v.id)),0)/done.length/60000:null;
     $('rp-fin2').innerHTML=`
-      <div class="card" style="text-align:center;"><div class="ct">Costo insumos (COGS)</div><div class="kv red">${fmt(cogs)}</div><div style="font-size:11.5px;color:var(--text2);margin-top:2px;">${ingCosteado>0?Math.round(cogs/ingCosteado*100)+'% de lo vendido costeado':'—'}</div></div>
+      <div class="card" style="text-align:center;"><div class="ct">Costo de insumos</div><div class="kv red">${fmt(cogs)}</div><div style="font-size:11.5px;color:var(--text2);margin-top:2px;">${ingCosteado>0?Math.round(cogs/ingCosteado*100)+'% de lo vendido costeado':'—'}</div></div>
       <div class="card" style="text-align:center;"><div class="ct">Margen bruto</div><div class="kv ${brutoPct>=60?'ag':brutoPct>=45?'gold':'red'}">${brutoPct}%</div><div style="font-size:11.5px;color:var(--text2);margin-top:2px;">${fmt(brutoMxn)} · sano ≥ 60%</div></div>
       <div class="card" style="text-align:center;"><div class="ct">Ventas costeadas</div><div class="kv ${cobertura>=80?'ag':'gold'}">${cobertura}%</div><div style="font-size:11.5px;color:var(--text2);margin-top:2px;">${conCosto.length} de ${ventas.length} con receta</div></div>
       <div class="card" style="text-align:center;"><div class="ct">Servicio promedio</div><div class="kv ${servProm!=null&&servProm<=(CFG.ordTiempos?.urgent||12)?'teal':'gold'}">${servProm!=null?servProm.toFixed(1)+' min':'—'}</div><div style="font-size:11.5px;color:var(--text2);margin-top:2px;">${done.length} órdenes medidas</div></div>`;
@@ -25455,7 +25499,7 @@ function renderReportes_OLD(){
     const ingCajaExtra=D.caja.filter(c=>wd.includes(c.fecha)&&!diasConPOS_w.has(c.fecha)).reduce((s,c)=>s+c.total,0);
     const ing=ingPOS+ingCajaExtra;
     const gas=D.gastos.filter(g=>getWDays7(w).includes(g.fecha)).reduce((s,g)=>s+g.monto,0);
-    return {l:w.slice(5),ing,gas};
+    return {l:fmtFechaC(w),ing,gas};
   });
   const maxV=Math.max(...wdata.map(w=>Math.max(w.ing,w.gas)),1);
   if($('rp-chart-old'))$('rp-chart-old').innerHTML=wdata.map(w=>`<div class="bc"><div style="display:flex;gap:3px;align-items:flex-end;height:140px;width:100%;"><div class="bv bi" style="height:${Math.max(Math.round(w.ing/maxV*100),2)}%;flex:1;" data-v="${fmt(w.ing)}"></div><div class="bv be" style="height:${Math.max(Math.round(w.gas/maxV*100),2)}%;flex:1;" data-v="${fmt(w.gas)}"></div></div><span class="bl">${w.l}</span></div>`).join('');
@@ -25697,7 +25741,8 @@ function renderAjustes(){
       corte_eliminado:'Corte ELIMINADO',movimiento_efectivo:'Movimiento de efectivo',
       movimiento_eliminado:'Movimiento ELIMINADO',gasto_eliminado:'Gasto ELIMINADO',
       nomina_pagada:'Nómina pagada',nomina_pago_eliminado:'Pago nómina ELIMINADO',
-      merma_registrada:'Merma',respaldo_descargado:'Respaldo',sesion_iniciada:'Sesión iniciada'
+      merma_registrada:'Merma',respaldo_descargado:'Respaldo',sesion_iniciada:'Sesión iniciada',
+      ahorro_deposito:'Depósito al fondo de ahorro',ahorro_deposito_quitado:'Depósito al fondo quitado',ahorro_saldo_inicial:'Saldo inicial del fondo',apertura_caja:'Apertura de caja',bajas_registradas:'Bajas registradas',checkin_ajuste:'Asistencia ajustada',checkin_corregido:'Asistencia corregida',cierre_semana_pdf:'Cierre de semana en PDF',cierre_semana_wa:'Cierre de semana por WhatsApp',comandera_conectada:'Comandera conectada',combo_sugerido_aceptado:'Combo sugerido aceptado',compra_cafe:'Compra de café',compra_mercado:'Compra del mercado',compra_registrada:'Compra registrada',compra_sin_ticket:'Compra sin ticket',compras_registradas:'Compras registradas',corte_sin_conteo:'Corte sin conteo',costeo_corregido:'Costeo corregido',costeo_saneado:'Costeo revisado',costo_insumo:'Costo de insumo',cuadre_ligar_compra:'Compra ligada al cuadre',cuadre_no_inventario:'Fuera del inventario (cuadre)',cuentas_auth_creadas:'Cuentas de acceso creadas',deuda_proveedor:'Deuda con proveedor',equipo_actualizado:'Equipo actualizado',foodcost_anomalo:'Food cost raro',foodcost_resaneado:'Food cost revisado',gasto_capturado:'Gasto capturado',gasto_corregido:'Gasto corregido',gasto_pagado:'Gasto pagado',gasto_refechado:'Gasto con otra fecha',gasto_restaurado:'Gasto restaurado',gastos_desglosados:'Gastos desglosados',gastos_refechados:'Gastos con otra fecha',hoja_compras_pdf:'Hoja de compras en PDF',huerfanos_resueltos:'Registros sueltos resueltos',insumo_eliminado:'Insumo eliminado',insumo_en_cero_confirmado:'Insumo en cero confirmado',insumo_recreado:'Insumo creado de nuevo',insumo_vinculado:'Insumo vinculado',inventario_correccion:'Corrección de inventario',inventario_corregido:'Inventario corregido',inventario_dedupe:'Repetidos del inventario juntados',inventario_fisico_cargado:'Inventario físico cargado',inventario_fusion:'Insumos juntados',inventario_limpieza:'Limpieza de inventario',inventario_recategorizado:'Inventario reacomodado',lealtad_alta:'Tarjeta de lealtad nueva',lealtad_campana:'Campaña de lealtad',lealtad_config:'Ajuste de lealtad',lealtad_sello:'Sello de lealtad',login_bloqueado:'Acceso bloqueado',login_fallido:'Acceso fallido',marca:'Marca',menu_actualizado:'Menú actualizado',menu_alta:'Producto nuevo en el menú',menu_baja:'Producto quitado del menú',menu_cocteles:'Cocteles del menú',menu_consolidado:'Menú ordenado',menu_costos_actualizados:'Costos del menú actualizados',mercancia_recibida:'Mercancía recibida',meta_mes:'Meta del mes',minimos_reorden:'Mínimos de reorden',orden_compra_creada:'Orden de compra creada',orden_compra_enviada:'Orden de compra enviada',orden_compra_pdf:'Orden de compra en PDF',orden_compra_recibida:'Orden de compra recibida',orden_entregada:'Orden entregada',orden_estado:'Estado de la orden',orden_reabierta:'Orden reabierta',pago_fijo_programado:'Pago fijo programado',panes_renee_separados:'Panes de la Tía Renee separados',password_cambiada:'Contraseña cambiada',pedido_desechables:'Pedido de desechables',pedidos_fusionados_en_gastos:'Pedidos pasados a gastos',pl_pdf:'Estado de resultados en PDF',point_:'Terminal Point',point_descartado:'Cobro de terminal descartado',point_enviado:'Cobro enviado a la terminal',point_pendiente_viejo:'Cobro de terminal pendiente',precio_cambiado:'Precio cambiado',precio_escala_corregido:'Precio corregido',prepedido_descartado:'Pedido previo descartado',prepedido_tomado:'Pedido previo tomado',presentacion_compra:'Presentación de compra',productos_baja:'Productos dados de baja',propinas_repartidas:'Propinas repartidas',proveedores_unificados:'Proveedores juntados',receta_porcion:'Porción de receta',recetas_actualizadas:'Recetas actualizadas',recetas_tapa_domo:'Tapa domo en recetas',registro_asistencia_pdf:'Asistencia en PDF',reporte_inventario_pdf:'Reporte de inventario en PDF',salida_sin_cierre:'Salida sin cierre',subida_no_compra:'Foto que no era compra',sueldos_privados:'Sueldos privados',sugerido_aceptado:'Sugerencia aceptada',ticket_foto_descartada:'Foto de ticket descartada',ticket_foto_enviada:'Foto de ticket enviada',unidades_corregidas:'Unidades corregidas',unidades_etiqueta:'Etiqueta de unidades',unidades_normalizadas:'Unidades ordenadas',unidades_recetas_corregidas:'Unidades de recetas corregidas',ventas_recosteadas:'Ventas recosteadas',ventas_saneadas:'Ventas revisadas',vida_util:'Vida útil'
     };
     const logs=[...(D.auditLog||[])].sort((a,b)=>(b.ts||0)-(a.ts||0)).slice(0,60);
     auditEl.innerHTML=logs.length===0?
@@ -25719,7 +25764,7 @@ function renderAjustes(){
         return `<div style="display:flex;gap:8px;align-items:flex-start;padding:7px 0;border-bottom:1px solid var(--border);font-size:11.5px;">
           <span style="font-size:16px;flex-shrink:0;">${AUDIT_ICONS[l.accion]||''}</span>
           <div style="flex:1;min-width:0;">
-            <div><strong>${AUDIT_LABELS[l.accion]||l.accion}</strong> <span style="color:var(--text3);">· ${l.unombre||'—'}</span></div>
+            <div><strong>${AUDIT_LABELS[l.accion]||(String(l.accion||'').charAt(0).toUpperCase()+String(l.accion||'').slice(1).replace(/_/g,' '))}</strong> <span style="color:var(--text3);">· ${l.unombre||'—'}</span></div>
             <div style="color:var(--text2);word-break:break-word;">${esc(resumen)}</div>
           </div>
           <span class="mono" style="font-size:11.5px;color:var(--text3);flex-shrink:0;">${l.fecha||''}<br>${l.hora||''}</span>
@@ -25770,7 +25815,7 @@ function renderAjustes(){
         const mins=(hS*60+mS)-(hE*60+mE);
         if(mins>0) horas=`${Math.floor(mins/60)}h ${mins%60}m`;
       }
-      return `<tr><td class="mono" style="font-size:11.5px;">${c.fecha}</td><td><span style="display:inline-flex;align-items:center;gap:6px;"><span style="width:16px;height:16px;border-radius:50%;background:${c.color||'var(--accent)'};display:inline-block;"></span>${c.empNombre}</span></td><td class="mono ag">${c.hora}</td><td class="mono ${c.horaSalida?'ar':'ay'}">${c.horaSalida||'—'}</td><td class="mono">${horas}</td></tr>`;
+      return `<tr><td class="mono" style="font-size:11.5px;">${fmtFecha(c.fecha)}</td><td><span style="display:inline-flex;align-items:center;gap:6px;"><span style="width:16px;height:16px;border-radius:50%;background:${c.color||'var(--accent)'};display:inline-block;"></span>${c.empNombre}</span></td><td class="mono ag">${c.hora}</td><td class="mono ${c.horaSalida?'ar':'ay'}">${c.horaSalida||'—'}</td><td class="mono">${horas}</td></tr>`;
     }).join('')+
     '</tbody></table></div>';
 
@@ -26078,6 +26123,39 @@ window.toggleTheme=()=>{
 
 // ══ A6: ATAJOS DE TECLADO (velocidad de cobro en desktop/tablet con teclado) ══
 // F2 = cobrar efectivo · F3 = cobrar tarjeta · F4 = buscar producto · Esc = cerrar modal
+// v16.16: botones de puro icono con nombre para el lector de pantalla.
+// Había ~400 (✎ y ✕ en tablas y listas) que se leían como "botón" sin más.
+// Se nombran solos al pintarse: verbo según el icono + el renglón donde están
+// ("Editar Leche entera"). Si el botón ya trae title, se usa ese.
+const ICONO_VERBO={'i-edit':'Editar','i-x':'Quitar','i-trash':'Borrar','i-printer':'Imprimir','i-download':'Descargar','i-eye':'Ver','i-eyeoff':'Ocultar','i-plus':'Agregar','i-moon':'Cambiar tema','i-sun':'Cambiar tema','i-gear':'Ajustes','i-check':'Listo','i-ok':'Listo','i-search':'Buscar','i-list':'Ver lista','i-receipt':'Ticket','i-target':'Aplicar sugerido','i-out':'Salir','i-down':'Abrir','i-bell':'Avisos'};
+function nombrarIconos(raiz){
+  if(!raiz||!raiz.querySelectorAll) return;
+  for(const b of raiz.querySelectorAll('button:not([aria-label]),a:not([aria-label])')){
+    if((b.textContent||'').trim()) continue;
+    let n=b.getAttribute('title');
+    if(!n){ const ic=(b.querySelector('use')?.getAttribute('href')||'').slice(1); n=ICONO_VERBO[ic]; if(!n) continue;
+      const fila=b.closest('tr'); const ctx=fila?(fila.cells?.[0]?.textContent||'').trim().replace(/\s+/g,' ').slice(0,40):'';
+      if(ctx&&!fila.cells[0].contains(b)) n+=' '+ctx; }
+    b.setAttribute('aria-label',n);
+  }
+}
+// Solo revisa lo que se acaba de pintar (el reloj cambia cada segundo y no
+// vale la pena recorrer toda la página por eso).
+let _nomCola=new Set(), _nomPend=false;
+new MutationObserver(ms=>{
+  for(const m of ms) for(const n of m.addedNodes) if(n.nodeType===1&&(n.tagName==='BUTTON'||n.tagName==='A'||n.firstElementChild)) _nomCola.add(n.tagName==='BUTTON'||n.tagName==='A'?n.parentElement||n:n);
+  if(_nomPend||!_nomCola.size) return; _nomPend=true;
+  requestAnimationFrame(()=>{ _nomPend=false; const c=[..._nomCola]; _nomCola.clear();
+    for(const r of c){ try{ if(r.isConnected) nombrarIconos(r); }catch(e){} } });
+}).observe(document.body,{childList:true,subtree:true});
+try{ nombrarIconos(document.body); }catch(e){}
+// v16.16: lo que se toca pero no es <button> (productos de Ventas, tarjetas)
+// también responde a Enter y Espacio, como un botón de verdad.
+document.addEventListener('keydown',e=>{
+  if(e.key!=='Enter'&&e.key!==' ') return;
+  const t=e.target; if(!t||!t.matches?.('[role=button]')||t.matches('button,a,input,select,textarea')) return;
+  e.preventDefault(); t.click();
+});
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'){
     document.querySelectorAll('.modal-bg').forEach(m=>{

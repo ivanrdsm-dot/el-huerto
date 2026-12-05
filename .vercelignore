@@ -1,0 +1,10 @@
+# Solo sube lo que la app necesita. Todo lo demás (fotos, ENZO DAILY,
+# documentos, IMPI, Proyecto IO, respaldos, pruebas) se queda en esta Mac.
+/*
+!index.html
+!manifest.json
+!sw.js
+!api
+!vercel.json
+!package.json
+!package-lock.json
