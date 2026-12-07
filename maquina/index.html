@@ -120,7 +120,7 @@ dialog h2{margin:0 0 4px;font-size:18px}
    Independiente del sistema de El Huerto: guarda en este aparato
    (localStorage, llave propia) y se respalda con un archivo.
    ════════════════════════════════════════════════════════════════ */
-const KEY='maquina.v2', KEY_BORR='maquina.v2.conteo';
+const KEY='maquina.v3', KEY_BORR='maquina.v3.conteo';
 
 /* Lo que se alcanzó a leer en la foto del 7 dic 2026. "confirmar" = no se
    distinguía bien la marca; el dueño lo corrige desde la app. */
@@ -129,22 +129,23 @@ function semilla(){
     ['cheetos','Cheetos Poffs',20,0],['ruffles','Ruffles Queso',20,0],
     ['susa-ench','Susalitas Enchiladas (Susalia horneadas)',20,0],['susa-flama','Susalitas Flama (Susalia horneadas)',20,0],
     ['rancheritos','Rancheritos Original',20,0],['skwinkles','Skwinkles Rellenos',10,0],
-    ['barra-negra','Barrita envoltura negra/azul',20,1],['hersheys','Hershey\'s',10,1],['snickers','Snickers',22,0],
-    ['barra-verde','Barrita verde (¿Nature Valley?)',15,1],['barra-naranja','Barrita de proteína Green Mountain (naranja)',15,0],
-    ['topo','Topo Chico botella',25,0],
-    ['agua-roja','Agua mineral lata roja',15,1],['agua-amarilla','Agua mineral lata amarilla',15,1],['agua-verde','Agua mineral lata verde',15,1],
-    ['agua-rosa','Agua mineral lata rosa',15,1],['agua-verde-claro','Agua mineral lata verde claro',15,1],
-    ['lata-azul','Lata azul',20,1],['lata-morada','Lata morada',20,1],['coca','Coca-Cola lata',20,0]
+    ['barra-nuez','Barra de nuez (envoltura negra/azul)',20,1],['surtido-25','Barritas surtidas (verde/blanca y dorada)',10,1],['snickers','Snickers',22,0],
+    ['nature-valley','Nature Valley Crunchy avena y miel',15,0],['green-mountain','Green Mountain Protein Bar',15,0],
+    ['topo','Topo Chico 600 ml',25,0],
+    ['freelife','FreeLife agua gasificada 355 ml',15,0],['kirkland-agua','Kirkland agua gasificada 355 ml',15,0],
+    ['coca','Coca-Cola lata',20,0]
   ].map(([id,nombre,precio,c])=>({id,nombre,costoPaq:null,pzasPaq:null,precio,bodega:0,confirmar:!!c}));
-  // [charola, carril, producto, doble, precio propio del carril si difiere del producto]
+  // [charola, carril, producto, doble, precio propio del carril si difiere del producto, piezas contadas en las fotos del 7 dic 2026]
+  // Las bolsas y barritas (charolas 1 y 2) son conteo aproximado desde foto; botellas y latas son conteo exacto.
+  // 11, 13 y 21 traen botanas mezcladas detrás de la primera; el 25 y el 56 también vienen mezclados.
   const L=[
-    [1,11,'cheetos',1],[1,13,'ruffles',1],[1,15,'susa-ench',1],[1,17,'susa-flama',1],
-    [2,21,'rancheritos',1],[2,22,'skwinkles'],[2,23,'barra-negra'],[2,24,'skwinkles',0,20],[2,25,'hersheys'],[2,26,'snickers'],[2,27,null],
-    [3,30,'barra-verde'],[3,31,'barra-naranja'],[3,32,'barra-verde'],[3,33,'barra-negra',0,15],[3,34,'barra-verde'],[3,35,'barra-naranja'],[3,36,'barra-verde'],[3,37,'barra-naranja'],
-    [4,40,'topo'],[4,41,'topo'],[4,42,null,0,20],[4,43,null,0,20],[4,44,null,0,20],[4,45,null,0,20],[4,46,null,0,20],[4,47,null,0,20],
-    [5,50,'agua-roja'],[5,51,'agua-amarilla'],[5,52,'agua-roja'],[5,53,'agua-verde'],[5,54,'agua-rosa'],[5,55,'agua-verde-claro'],[5,56,'agua-rosa'],[5,57,'agua-amarilla'],
-    [6,60,'lata-azul'],[6,61,'lata-morada'],[6,62,'coca'],[6,63,'coca'],[6,64,'coca'],[6,65,'coca'],[6,66,'coca'],[6,67,'coca']
-  ].map(([charola,n,pid,doble,precio])=>({n,charola,doble:!!doble,pid:pid||null,cap:null,stock:pid==='coca'?0:null,precio:precio||null}));
+    [1,11,'cheetos',1,0,9],[1,13,'ruffles',1,0,7],[1,15,'susa-ench',1,0,7],[1,17,'susa-flama',1,0,8],
+    [2,21,'rancheritos',1,0,9],[2,22,'skwinkles',0,0,6],[2,23,'barra-nuez',0,0,6],[2,24,'skwinkles',0,20,6],[2,25,'surtido-25',0,0,6],[2,26,'snickers',0,0,2],[2,27,null],
+    [3,30,'nature-valley'],[3,31,'green-mountain'],[3,32,'nature-valley'],[3,33,'barra-nuez',0,15],[3,34,'nature-valley'],[3,35,'green-mountain'],[3,36,'nature-valley'],[3,37,'green-mountain'],
+    [4,40,'topo',0,0,5],[4,41,'topo',0,0,5],[4,42,'topo',0,20,2],[4,43,null,0,20],[4,44,null,0,20],[4,45,null,0,20],[4,46,null,0,20],[4,47,null,0,20],
+    [5,50,'freelife',0,0,4],[5,51,'freelife',0,0,4],[5,52,'freelife',0,0,4],[5,53,'freelife',0,0,4],[5,54,'kirkland-agua',0,0,4],[5,55,'kirkland-agua',0,0,5],[5,56,'kirkland-agua',0,0,5],[5,57,'kirkland-agua',0,0,4],
+    [6,60,'freelife',0,20,4],[6,61,'freelife',0,20,4],[6,62,'coca',0,0,0],[6,63,'coca',0,0,0],[6,64,'coca',0,0,0],[6,65,'coca',0,0,0],[6,66,'coca',0,0,0],[6,67,'coca',0,0,0]
+  ].map(([charola,n,pid,doble,precio,stock])=>({n,charola,doble:!!doble,pid:pid||null,cap:null,stock:pid&&stock!=null?stock:null,precio:precio||null}));
   return {v:1,cfg:{comPct:4,comIva:false,pctTarjeta:100,margenMeta:30,dias:14},productos:P,carriles:L,visitas:[],compras:[]};
 }
 
