@@ -1872,7 +1872,7 @@ nav{padding-top:env(safe-area-inset-top);}
     <div class="corte-bills"><div class="cb"><label>$1000</label><input type="number" class="cierre-bill" data-val="1000" placeholder="0" inputmode="numeric" min="0" oninput="cierreSuma()"></div><div class="cb"><label>$500</label><input type="number" class="cierre-bill" data-val="500" placeholder="0" inputmode="numeric" min="0" oninput="cierreSuma()"></div><div class="cb"><label>$200</label><input type="number" class="cierre-bill" data-val="200" placeholder="0" inputmode="numeric" min="0" oninput="cierreSuma()"></div><div class="cb"><label>$100</label><input type="number" class="cierre-bill" data-val="100" placeholder="0" inputmode="numeric" min="0" oninput="cierreSuma()"></div><div class="cb"><label>$50</label><input type="number" class="cierre-bill" data-val="50" placeholder="0" inputmode="numeric" min="0" oninput="cierreSuma()"></div><div class="cb"><label>$20</label><input type="number" class="cierre-bill" data-val="20" placeholder="0" inputmode="numeric" min="0" oninput="cierreSuma()"></div><div class="cb"><label>Monedas $</label><input type="number" id="cierre-monedas" placeholder="0" step="0.5" min="0" inputmode="decimal" oninput="cierreSuma()"></div></div>
     <div class="sr" style="margin-bottom:12px;"><span style="font-size:13.5px;font-weight:600;">Efectivo contado</span><span class="mono fw7" id="cierre-total" style="font-size:20px;">$0.00</span></div>
     <div class="ii">
-      <div class="fg"><label>Total de la terminal</label><input type="number" id="cierre-terminal" placeholder="$0.00" step="0.01" inputmode="decimal"></div>
+      <div class="fg"><label>Total de la terminal <span style="font-weight:400;color:var(--text3);">(cierre de lote)</span></label><input type="number" id="cierre-terminal" placeholder="$0.00" step="0.01" inputmode="decimal"></div>
       <div class="fg"><label>De eso, propinas</label><input type="number" id="cierre-propinas" placeholder="$0.00" step="0.01" inputmode="decimal"></div>
     </div>
     <div class="fg"><label>Nota (si pasó algo con el efectivo)</label><input type="text" id="cierre-nota" placeholder="Opcional"></div>
@@ -2393,6 +2393,7 @@ nav{padding-top:env(safe-area-inset-top);}
     <button class="kpi-tab" onclick="setInvMode('dashboard')" data-mode="dashboard" id="inv-tab-dashboard"><svg class="ic" viewBox="0 0 24 24"><use href="#i-basket"/></svg> Comprar</button>
     <button class="kpi-tab" onclick="setInvMode('cuadre')" data-mode="cuadre" id="inv-tab-cuadre"><svg class="ic" viewBox="0 0 24 24"><use href="#i-table"/></svg> Cuadre</button>
     <button class="kpi-tab" onclick="setInvMode('control')" data-mode="control" id="inv-tab-control"><svg class="ic" viewBox="0 0 24 24"><use href="#i-target"/></svg> Control</button>
+    <button class="kpi-tab" onclick="setInvMode('porciones')" data-mode="porciones" id="inv-tab-porciones"><svg class="ic" viewBox="0 0 24 24"><use href="#i-book"/></svg> Porciones</button>
     <button class="kpi-tab" onclick="setInvMode('historial')" data-mode="historial" id="inv-tab-hist"><svg class="ic" viewBox="0 0 24 24"><use href="#i-trend"/></svg> Histórico</button>
     <button class="kpi-tab" onclick="setInvMode('admin')" data-mode="admin" id="inv-tab-admin"><svg class="ic" viewBox="0 0 24 24"><use href="#i-gear"/></svg> Productos</button>
     <div style="flex:1;"></div>
@@ -2451,6 +2452,7 @@ nav{padding-top:env(safe-area-inset-top);}
     </div>
   </div>
   <div id="rec-huerfanos"></div>
+  <div id="rec-porciones"></div>
   <!-- COSTEO GUIADO: qué falta costear, por orden de cuánto dinero mueve -->
   <div class="card" style="margin-bottom:10px;" id="rec-guia-card">
     <div class="sh">
@@ -3332,7 +3334,7 @@ async function ensureAuth(){
   }
 }
 
-let D={caja:[],gastos:[],pedidos:[],subs:[],inventario:[],nomPagos:[],ventas:[],productos:[],empleados:[],recetas:[],retiros:[],extras:[],checkins:[],cortes:[],kpiCaptura:[],invDiario:[],auditLog:[],provDir:[],ordenesCompra:[],lealtad:[],prepedidos:[],usuarios:[],fondoAhorro:[],sueldos:[],recepciones:[]};
+let D={caja:[],gastos:[],pedidos:[],subs:[],inventario:[],nomPagos:[],ventas:[],productos:[],empleados:[],recetas:[],retiros:[],extras:[],checkins:[],cortes:[],kpiCaptura:[],invDiario:[],auditLog:[],provDir:[],ordenesCompra:[],lealtad:[],prepedidos:[],usuarios:[],fondoAhorro:[],sueldos:[],recepciones:[],fichas:[],pesajes:[]};
 let CFG={negocio:'El Huerto',tel:'+52 56 4666 5718',msg:'¡Gracias por tu visita!',
   rfc:'CARI0209052V0', // patrón — sale solo en documentos de admin (registro asistencia)
   ticketAuto:false, // ticket del cliente solo si se activa (ahorro de papel)
@@ -3776,7 +3778,7 @@ let _unsubs=[];
 // porque de ahí salen los reportes. Ante cualquier duda, se baja completo:
 // solo se recorta cuando la sesión es, con certeza, de una empleada.
 // Ventas 35 días: los favoritos de la caja miran 21. Conteos 21: "ayer".
-const VENTANA_PERSONAL={ventas:35,invDiario:21,ticketsPend:10};
+const VENTANA_PERSONAL={ventas:35,invDiario:21,ticketsPend:10,pesajes:30};
 const GERENTES_CON_HISTORIA=[2006];   // Vale: sus KPIs sí ocupan la historia
 const sesionDePersonal=()=>typeof AUTH_PERFIL?.quien==='number'&&!GERENTES_CON_HISTORIA.includes(AUTH_PERFIL.quien);
 // 11-nov: abrir la app como dueño bajaba 25,800 documentos (12 mil de
@@ -3790,7 +3792,7 @@ const sesionDePersonal=()=>typeof AUTH_PERFIL?.quien==='number'&&!GERENTES_CON_H
 // abre esa vista (conteosDesde). La bitácora baja 14 días (se ven 60
 // renglones) y su corte va a la medianoche: una consulta que cambia cada
 // milisegundo no reaprovecha la memoria del aparato y se cobra completa.
-const VENTANA_DUENO={invDiario:42};
+const VENTANA_DUENO={invDiario:42,pesajes:90};
 const BITACORA_DIAS=14;
 let CONTEOS_DESDE=null, CONTEOS_VIEJOS=[], _cargandoConteos=null;
 // ¿D.invDiario ya trae los conteos desde `fecha`? Si no, los pide (una
@@ -4100,7 +4102,7 @@ function listenAll(){
   // Con el menú QR repartido en toda la universidad eso dejaba de ser
   // teórico. Cada modo baja solo lo suyo y ninguno migra nada.
   // ══════════════════════════════════════════════════════════════
-  const TODAS=['caja','gastos','pedidos','subs','inventario','nomPagos','ventas','productos','empleados','recetas','retiros','extras','checkins','cortes','kpiCaptura','invDiario','auditLog','provDir','ordenesCompra','lealtad','prepedidos','usuarios','fondoAhorro','sueldos','recepciones','ticketsPend'];
+  const TODAS=['caja','gastos','pedidos','subs','inventario','nomPagos','ventas','productos','empleados','recetas','retiros','extras','checkins','cortes','kpiCaptura','invDiario','auditLog','provDir','ordenesCompra','lealtad','prepedidos','usuarios','fondoAhorro','sueldos','recepciones','ticketsPend','fichas','pesajes'];
   const publico = MODO_MENU || MODO_PANTALLA || !!_tarjetaCode;
   const cols = MODO_PANTALLA ? []
     : MODO_MENU ? ['productos']
@@ -4169,7 +4171,7 @@ function listenAll(){
   // el pedido conjunto de desechables solo el personal.
   // v16.09: va DESPUÉS del if/else de arriba (en v16.02 quedó en medio y
   // le robó el else: el archivo solo se reiniciaba en la vista pública).
-  escucharMarca(); escucharConfig(); if(!publico){ escucharPedidoDesechables(); escucharLecturas(); escucharRespaldo(); }
+  escucharMarca(); escucharConfig(); if(!publico){ escucharPedidoDesechables(); escucharLecturas(); escucharRespaldo(); escucharPorciones(); }
 }
 // ── Colecciones que se cayeron: se dice en voz alta ──────────
 // Un dato que no se pudo leer NO es un dato en cero. Mientras alguna
@@ -13688,47 +13690,125 @@ function cargosTarjeta(ventas){
         // con Point en PDV la propina capturada en el POS va dentro del cobro
         monto:Math.round(((x.monto||0)+(x.propina||0))*100)/100,
         ts:v.tsCobro||v.id,
-        pago:v.mpVerif?.cargos?.[i]?.pago||x.mp?.ref||null});
+        pago:v.mpVerif?.cargos?.[i]?.pago||x.mp?.ref||null,
+        modo:v.mpVerif?.cargos?.[i]?.modo||null});
     });
   }
   return out;
 }
 
-// Empareja cargos del POS con cobros reales. Primero respeta los vínculos
-// ya hechos; luego, entre todos los pares con el mismo monto dentro de la
-// ventana, asigna primero los más cercanos en tiempo (así dos ventas
-// iguales seguidas no se "roban" el cobro).
+// Empareja cargos del POS con cobros reales de la Point. En orden de certeza:
+//  1. vínculos ya hechos (uno a uno);
+//  2. mismo monto, uno a uno, el más cercano en tiempo primero (dos ventas
+//     iguales seguidas no se "roban" el cobro);
+//  3. varias ventas cobradas JUNTAS en un solo cobro (hasta 4) — el cliente
+//     pagó la cuenta de la mesa;
+//  4. una venta cobrada en PARTES (hasta 4 cobros) — dividieron la cuenta;
+//  5. la propina tecleada DENTRO del monto (cobro hasta 30% mayor, ≤5 min);
+//  6. lo que sobra: 'pendiente' o 'sin_cobro', con el cobro más parecido
+//     anotado para que el dueño vea por qué no cuadró.
+// En el semestre ago–dic, 58 mil pesos salieron "sin cobro" sin serlo: casi
+// todos eran cobros juntos/partidos o propinas tecleadas.
 function emparejarTarjeta(cargos,pagos,ahora=Date.now()){
   const aprobados=pagos.filter(p=>p.estado==='approved');
-  const base=p=>Math.round(((p.monto||0)-(p.propina||0))*100)/100;
+  const r2=n=>Math.round(n*100)/100;
+  const base=p=>r2((p.monto||0)-(p.propina||0));
   const t=p=>new Date(p.fecha).getTime();
+  const VENT=MP_VENTANA_MIN*60e3;
   const usados=new Set(), res=new Map();
+  const libreC=c=>!res.has(c.key), libreP=p=>!usados.has(p.id);
+  // 1. vínculos previos (solo los uno a uno: los juntos/partidos se recalculan)
   for(const c of cargos){
-    const p=c.pago&&aprobados.find(x=>x.id===String(c.pago)&&!usados.has(x.id));
-    if(p){usados.add(p.id);res.set(c.key,{estado:'ok',pago:p});}
+    if(c.modo&&c.modo!=='exacto') continue;
+    const p=c.pago&&aprobados.find(x=>x.id===String(c.pago)&&libreP(x));
+    if(p){usados.add(p.id);res.set(c.key,{estado:'ok',pago:p,pagos:[p],modo:'exacto'});}
   }
+  // 2. uno a uno, mismo monto
   const pares=[];
   for(const c of cargos){
-    if(res.has(c.key)) continue;
+    if(!libreC(c)) continue;
     for(const p of aprobados){
-      if(usados.has(p.id)||Math.abs(base(p)-c.monto)>0.01) continue;
+      if(!libreP(p)||Math.abs(base(p)-c.monto)>0.01) continue;
       const d=Math.abs(t(p)-c.ts);
-      if(d<=MP_VENTANA_MIN*60e3) pares.push({c,p,d});
+      if(d<=VENT) pares.push({c,p,d});
     }
   }
   pares.sort((a,b)=>a.d-b.d);
   for(const {c,p} of pares){
-    if(res.has(c.key)||usados.has(p.id)) continue;
-    usados.add(p.id); res.set(c.key,{estado:'ok',pago:p});
+    if(!libreC(c)||!libreP(p)) continue;
+    usados.add(p.id); res.set(c.key,{estado:'ok',pago:p,pagos:[p],modo:'exacto'});
   }
-  for(const c of cargos) if(!res.has(c.key))
-    res.set(c.key,{estado:ahora-c.ts>MP_GRACIA_MIN*60e3?'sin_cobro':'pendiente'});
+  // Combinaciones de 2 a 4 elementos cuya suma da el objetivo (la de menos
+  // piezas y, entre iguales, la más cercana en tiempo).
+  const combo=(lista,val,objetivo,ts0)=>{
+    let mejor=null;
+    const n=Math.min(lista.length,12); // las 12 más cercanas bastan
+    const L=lista.slice().sort((a,b)=>Math.abs(ts0(a))-Math.abs(ts0(b))).slice(0,n);
+    const rec=(i,suma,sel)=>{
+      if(sel.length>=2&&Math.abs(suma-objetivo)<=0.01){
+        const d=sel.reduce((s,x)=>s+Math.abs(ts0(x)),0);
+        if(!mejor||sel.length<mejor.sel.length||(sel.length===mejor.sel.length&&d<mejor.d)) mejor={sel:[...sel],d};
+        return;
+      }
+      if(sel.length===4||i>=n||suma>objetivo+0.01) return;
+      for(let j=i;j<n;j++){ sel.push(L[j]); rec(j+1,r2(suma+val(L[j])),sel); sel.pop(); }
+    };
+    rec(0,0,[]);
+    return mejor?.sel||null;
+  };
+  // 3. varias ventas, un cobro
+  for(const p of aprobados.slice().sort((a,b)=>t(a)-t(b))){
+    if(!libreP(p)) continue;
+    const cand=cargos.filter(c=>libreC(c)&&c.monto<base(p)&&Math.abs(t(p)-c.ts)<=VENT);
+    if(cand.length<2) continue;
+    const sel=combo(cand,c=>c.monto,base(p),c=>t(p)-c.ts);
+    if(!sel) continue;
+    usados.add(p.id);
+    sel.forEach(c=>res.set(c.key,{estado:'ok',pago:p,pagos:[p],modo:'junto',con:sel.length}));
+  }
+  // 4. una venta, varios cobros
+  for(const c of cargos.slice().sort((a,b)=>a.ts-b.ts)){
+    if(!libreC(c)) continue;
+    const cand=aprobados.filter(p=>libreP(p)&&base(p)<c.monto&&Math.abs(t(p)-c.ts)<=VENT);
+    if(cand.length<2) continue;
+    const sel=combo(cand,base,c.monto,p=>t(p)-c.ts);
+    if(!sel) continue;
+    sel.forEach(p=>usados.add(p.id));
+    res.set(c.key,{estado:'ok',pago:sel[0],pagos:sel,modo:'partido'});
+  }
+  // 5. propina tecleada dentro del monto
+  const pares5=[];
+  for(const c of cargos){
+    if(!libreC(c)) continue;
+    for(const p of aprobados){
+      if(!libreP(p)) continue;
+      const b=base(p), d=Math.abs(t(p)-c.ts);
+      if(b>c.monto+0.01&&b<=r2(c.monto*1.3)+0.01&&d<=5*60e3) pares5.push({c,p,d});
+    }
+  }
+  pares5.sort((a,b)=>a.d-b.d);
+  for(const {c,p} of pares5){
+    if(!libreC(c)||!libreP(p)) continue;
+    usados.add(p.id);
+    res.set(c.key,{estado:'ok',pago:p,pagos:[p],modo:'propina',propinaTecleada:r2(base(p)-c.monto)});
+  }
+  // 6. lo que sobra
+  for(const c of cargos) if(libreC(c)){
+    let cerca=null;
+    for(const p of aprobados){
+      const d=Math.abs(t(p)-c.ts); if(d>60*60e3) continue;
+      const score=Math.abs(base(p)-c.monto)+d/60e3; // pesos + minutos
+      if(!cerca||score<cerca.score) cerca={score,monto:base(p),fecha:p.fecha,min:Math.round((t(p)-c.ts)/60e3),usado:usados.has(p.id)};
+    }
+    if(cerca) delete cerca.score;
+    res.set(c.key,{estado:ahora-c.ts>MP_GRACIA_MIN*60e3?'sin_cobro':'pendiente',cerca});
+  }
   return {res,sueltos:aprobados.filter(p=>!usados.has(p.id))};
 }
 
 // Firestore puede devolver las llaves en otro orden: se compara lo que importa
 const mismaVerif=(a,b)=>!!a&&!!b&&a.estado===b.estado&&(a.cargos||[]).length===(b.cargos||[]).length
-  &&(a.cargos||[]).every((x,i)=>(x?.estado||null)===(b.cargos[i]?.estado||null)&&(x?.pago||null)===(b.cargos[i]?.pago||null));
+  &&(a.cargos||[]).every((x,i)=>(x?.estado||null)===(b.cargos[i]?.estado||null)&&(x?.pago||null)===(b.cargos[i]?.pago||null)&&(x?.modo||null)===(b.cargos[i]?.modo||null));
 
 async function conciliarTarjeta({fecha=today(),forzar=false,avisar=true}={}){
   const datos=await mpTraerPagos(fecha,forzar);
@@ -13740,14 +13820,28 @@ async function conciliarTarjeta({fecha=today(),forzar=false,avisar=true}={}){
     const r=res.get(c.key);
     porVenta.get(c.ventaId)[c.idx]=r.estado==='ok'
       ?{estado:'ok',pago:r.pago.id,monto:r.pago.monto,propina:r.pago.propina||0,tipo:r.pago.tipo||null,
-        marca:r.pago.marca||null,ultimos4:r.pago.ultimos4||null,fecha:r.pago.fecha||null}
-      :{estado:r.estado};
+        marca:r.pago.marca||null,ultimos4:r.pago.ultimos4||null,fecha:r.pago.fecha||null,
+        modo:r.modo||'exacto',
+        ...(r.pagos?.length>1?{pagos:r.pagos.map(x=>x.id)}:{}),
+        ...(r.con?{con:r.con}:{}),
+        ...(r.propinaTecleada?{propinaTecleada:r.propinaTecleada}:{})}
+      :{estado:r.estado,...(r.cerca?{cerca:r.cerca}:{})};
   }
+  // Revisión del día: si lo que cobró la Point (sin propinas) cuadra con lo
+  // que el POS vendió con tarjeta, las ventas que no se emparejaron una a una
+  // NO son cobros perdidos (se cobraron de otra forma). Se marcan 'dia' y no
+  // se avisa a nadie. Solo aplica con el día ya sin pendientes.
+  const aprob=datos.pagos.filter(p=>p.estado==='approved');
+  const tcPOS=Math.round(cargos.reduce((s,c)=>s+c.monto,0)*100)/100;
+  const tcPoint=Math.round(aprob.reduce((s,p)=>s+(p.monto||0)-(p.propina||0),0)*100)/100;
+  const hayPend=cargos.some(c=>res.get(c.key).estado==='pendiente');
+  const diaCuadra=!hayPend&&cargos.length>0&&Math.abs(tcPoint-tcPOS)<=Math.max(1,tcPOS*0.002);
+  if(diaCuadra) for(const lista of porVenta.values()) lista.forEach((x,i)=>{ if(x&&x.estado==='sin_cobro') lista[i]={...x,estado:'dia'}; });
   for(const [id,lista] of porVenta){
     const v=D.ventas.find(x=>x.id===id); if(!v) continue;
     const cs=Array.from(lista,x=>x||null); // los huecos (pagos en efectivo) van como null
     const est=cs.filter(Boolean).map(x=>x.estado);
-    const estado=est.includes('sin_cobro')?'sin_cobro':est.includes('pendiente')?'pendiente':'ok';
+    const estado=est.includes('sin_cobro')?'sin_cobro':est.includes('pendiente')?'pendiente':est.includes('dia')?'dia':'ok';
     if(estado==='pendiente'&&!v.mpVerif) continue; // nada que guardar todavía
     const nuevo={estado,cargos:cs,ts:Date.now()};
     if(mismaVerif(v.mpVerif,nuevo)) continue;
@@ -13765,9 +13859,13 @@ async function conciliarTarjeta({fecha=today(),forzar=false,avisar=true}={}){
   _mpUltimo={fecha,cobros:aprobados.length,
     total:Math.round(aprobados.reduce((s,p)=>s+p.monto,0)*100)/100,
     propinas:Math.round(aprobados.reduce((s,p)=>s+(p.propina||0),0)*100)/100,
-    verificadas:est('ok'),sinCobro:est('sin_cobro'),pendientes:est('pendiente'),
+    verificadas:est('ok'),sinCobro:diaCuadra?0:est('sin_cobro'),pendientes:est('pendiente'),
+    cuadraDia:diaCuadra,tcPOS,tcPoint,difDia:Math.round((tcPoint-tcPOS)*100)/100,
+    juntos:cargos.filter(c=>res.get(c.key).modo==='junto').length,
+    partidos:cargos.filter(c=>res.get(c.key).modo==='partido').length,
+    propinaTecleada:cargos.filter(c=>res.get(c.key).modo==='propina').length,
     sinVenta:sueltos.length,otros:datos.otros||0,ts:Date.now()};
-  return {pagos:datos.pagos,otros:datos.otros||0,cargos,res,sueltos};
+  return {pagos:datos.pagos,otros:datos.otros||0,cargos,res,sueltos,diaCuadra};
 }
 
 function programarConciliacion(ms=45e3){
@@ -13777,7 +13875,7 @@ function programarConciliacion(ms=45e3){
 // Cada 5 min, mientras haya ventas con tarjeta de hoy sin verificar
 setInterval(()=>{
   if(MODO_MENU||MODO_PANTALLA||_tarjetaCode||!SESSION||ptSinCuenta()||document.visibilityState!=='visible') return;
-  const pend=D.ventas.some(v=>v.fecha===today()&&!v.anulada&&v.mpVerif?.estado!=='ok'&&ventaPagos(v).some(x=>x.metodo==='tarjeta'));
+  const pend=D.ventas.some(v=>v.fecha===today()&&!v.anulada&&!['ok','dia'].includes(v.mpVerif?.estado)&&ventaPagos(v).some(x=>x.metodo==='tarjeta'));
   if(pend) conciliarTarjeta().catch(e=>console.warn('conciliación:',e.message));
 },5*60e3);
 
@@ -13789,15 +13887,19 @@ function mpBadge(v){
     return `<span class="badge xg" title="Cobro verificado en Mercado Pago${c?.ultimos4?' · ···'+c.ultimos4:''}${c?.propina?' · propina '+fmt(c.propina):''}">MP</span>`;
   }
   if(m.estado==='sin_cobro') return `<span class="badge xr" title="No hay un cobro de la Point por este monto cerca de esta hora">sin cobro</span>`;
+  if(m.estado==='dia') return `<span class="badge" title="No se encontró su cobro uno a uno, pero el total del día de la Point cuadra con el POS">MP día</span>`;
   return '';
 }
 function mpDetalle(v){
   const m=v.mpVerif; if(!m) return '';
-  if(m.estado==='sin_cobro') return 'Sin cobro en la Point por este monto';
+  const cercaTxt=c=>c?.cerca?` · el más parecido: ${fmt(c.cerca.monto)} a las ${new Date(c.cerca.fecha).toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit',hour12:false})}${c.cerca.usado?' (ya era de otra venta)':''}`:'';
+  if(m.estado==='sin_cobro') return 'Sin cobro en la Point por este monto'+cercaTxt((m.cargos||[]).find(x=>x&&x.estado==='sin_cobro'));
+  if(m.estado==='dia') return 'No se encontró su cobro uno a uno, pero el total del día de la Point cuadra';
   if(m.estado!=='ok') return 'Buscando el cobro…';
   return (m.cargos||[]).filter(x=>x&&x.estado==='ok').map(c=>{
     const h=c.fecha?new Date(c.fecha).toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit',hour12:false}):'';
-    return `${c.tipo==='debit_card'?'Débito':'Crédito'}${c.ultimos4?' ···'+c.ultimos4:''} · ${h}${c.propina?' · '+fmt(c.propina):''} · #${c.pago}`;
+    const modo=c.modo==='junto'?` · cobrada junto con ${c.con-1} venta(s) más`:c.modo==='partido'?` · cobrada en ${(c.pagos||[]).length} partes`:c.modo==='propina'?` · propina de ${fmt(c.propinaTecleada||0)} tecleada en el monto`:'';
+    return `${c.tipo==='debit_card'?'Débito':'Crédito'}${c.ultimos4?' ···'+c.ultimos4:''} · ${h}${c.propina?' · '+fmt(c.propina):''} · #${c.pago}${modo}`;
   }).join('<br>');
 }
 
@@ -13833,8 +13935,12 @@ function mpRenderCorte(r){
   el.innerHTML=
     fila('Point hoy',`${u.cobros} cobros · ${fmt(u.total)} (${fmt(u.propinas)})`)+
     fila('Ventas con tarjeta verificadas',`${u.verificadas} de ${r.cargos.length}`)+
-    (sinCobro.length?`<div style="color:var(--red);font-weight:700;margin-top:8px;">Ventas con tarjeta SIN cobro en la Point (${sinCobro.length})</div>`+
-      sinCobro.map(c=>{const v=D.ventas.find(x=>x.id===c.ventaId);return fila(`${v?.ticket||''} · ${v?.hora||''}`,fmt(c.monto),'var(--red)');}).join(''):'')+
+    ((u.juntos||u.partidos||u.propinaTecleada)?`<div style="color:var(--text3);margin-top:4px;">${[u.juntos?`${u.juntos} cobradas juntas`:'',u.partidos?`${u.partidos} cobradas en partes`:'',u.propinaTecleada?`${u.propinaTecleada} con la propina tecleada en el monto`:''].filter(Boolean).join(' · ')}</div>`:'')+
+    (u.cuadraDia?fila('Total del día (sin propinas)',`Point ${fmt(u.tcPoint)} = POS ${fmt(u.tcPOS)}`,'var(--green)'):
+      (!u.pendientes&&r.cargos.length?fila('Total del día (sin propinas)',`Point ${fmt(u.tcPoint)} · POS ${fmt(u.tcPOS)} · diferencia ${fmt(u.difDia)}`,Math.abs(u.difDia)>1?'var(--red)':''):''))+
+    (sinCobro.length&&!r.diaCuadra?`<div style="color:var(--red);font-weight:700;margin-top:8px;">Ventas con tarjeta SIN cobro en la Point (${sinCobro.length})</div>`+
+      sinCobro.map(c=>{const v=D.ventas.find(x=>x.id===c.ventaId);const k=r.res.get(c.key).cerca;
+        return fila(`${v?.ticket||''} · ${v?.hora||''}${k?` <span style="color:var(--text3);font-weight:400;">· parecido: ${fmt(k.monto)} ${mpHora(k.fecha)}</span>`:''}`,fmt(c.monto),'var(--red)');}).join(''):'')+
     (r.sueltos.length?`<div style="color:var(--gold);font-weight:700;margin-top:8px;">Cobros en la Point sin venta en el POS (${r.sueltos.length})</div>`+
       r.sueltos.map(p=>fila(`${mpHora(p.fecha)} · ${p.tipo==='debit_card'?'débito':'crédito'}${p.ultimos4?' ···'+p.ultimos4:''}`,
         `${fmt(p.monto-(p.propina||0))}${p.propina?' + '+fmt(p.propina):''}`)).join(''):'')+
@@ -15552,6 +15658,16 @@ window.guardarCierre=async()=>{
     }
     sinConteo={faltan:pend.faltan,total:pend.total,motivo:m};
   }
+  // Ene-2027: en 21 de 39 días del semestre el cierre se guardó sin el total
+  // de la terminal y no hubo con qué comparar las ventas con tarjeta. Si hoy
+  // hubo tarjeta, el total del cierre de lote de la Point es obligatorio.
+  const tcVal=($('cierre-terminal')?.value||'').trim();
+  const huboTarjeta=D.ventas.some(v=>v.fecha===today()&&!v.anulada&&ventaPagos(v).some(x=>x.metodo==='tarjeta'&&x.monto>0));
+  if(huboTarjeta&&!(parseFloat(tcVal)>0)){
+    toast('Hoy hubo ventas con tarjeta: escribe el total de la terminal (en la Point: Cierre de lote o Resumen del día).',6500,'warn');
+    const el=$('cierre-terminal'); if(el){ el.style.border='2px solid var(--red)'; el.scrollIntoView({behavior:'smooth',block:'center'}); el.focus(); setTimeout(()=>{el.style.border='';},4000); }
+    return;
+  }
   if(!confirm(`Vas a guardar el cierre:\n\nEfectivo contado: ${fmt(contado)}\n${denomTxt(denom)||'Sin billetes'}\nTerminal: ${fmt(tcReal)}\n\n¿Lo contaste bien?`)) return;
   const {corte,cajaData}=armarCorte({td:today(),contado,tcReal,propinas,denomContado:denom,
     nota:$('cierre-nota')?.value?.trim()||'',cerroNombres:[SESSION.nombre],cerroE1:false,cerroE2:false,realizadoPor:SESSION.nombre,ciego:true});
@@ -16120,6 +16236,7 @@ window.realizarCorte=async()=>{
 
   const tcRealV=parseFloat($('corte-tc-real')?.value)||0;
   const propinasV=parseFloat($('corte-tc-propina')?.value)||0;
+  if(vTc>0&&!(tcRealV>0)&&!confirm(`Hoy se vendieron ${fmt(vTc)} con tarjeta y no está el total de la terminal.\n\nSin él no se puede saber si se cobró todo. ¿Cerrar así?`)) return;
   const nombresCerro=[$('cdc')?.checked?($('lbl-e1')?.textContent||null):null,$('ccc')?.checked?($('lbl-e2')?.textContent||null):null].filter(Boolean);
   const {corte,cajaData,ventasTotalReal}=armarCorte({td,contado,tcReal:tcRealV,propinas:propinasV,nota:notaCorte,
     denomContado:leerDenom('.corte-bill','corte-monedas'),cerroNombres:nombresCerro,
@@ -19112,6 +19229,66 @@ function cuadreBarra(lab,v,detalle){
 }
 window.setCuadrePer=p=>{CUADRE_PER=p;CUADRE_TODOS=false;renderInv();};
 window.cuadreVerTodos=()=>{CUADRE_TODOS=!CUADRE_TODOS;renderInv();};
+// ══ USADO SEGÚN RECETAS CONTRA COMPRADO, SEMANA POR SEMANA (ene-2027) ══
+// En el semestre las recetas dicen que se usaron $148k de insumos y solo
+// hay $117k en compras registradas: ~$31k de compras sin ticket. Esta
+// tarjeta lo enseña cada semana para que no se vuelva a juntar.
+// Usado = costo de receta guardado en cada venta (si hay ventas sin costo
+// completo, se escala por la venta). Comprado = mercancía (proveedor,
+// Costco, varios) por fecha de llegada, sin fijos ni servicios.
+function usadoVsComprado(semanas=8){
+  const hoy=today(), d=new Date(hoy+'T12:00:00'); d.setDate(d.getDate()-((d.getDay()+6)%7));
+  const lunesHoy=localDate(d), minV=ventasDesde();
+  const out=[];
+  for(let k=1;k<=semanas;k++){
+    const desde=addDiasISO(lunesHoy,-7*k), hasta=addDiasISO(desde,6);
+    if(desde<minV) break;
+    const vs=D.ventas.filter(v=>!v.anulada&&v.fecha>=desde&&v.fecha<=hasta);
+    if(!vs.length) continue;
+    const venta=r2(vs.reduce((s,v)=>s+(v.total||0),0));
+    const ok=vs.filter(v=>v.foodCost!=null&&v.foodCostCompleto!==false);
+    const vOk=ok.reduce((s,v)=>s+(v.total||0),0), cOk=ok.reduce((s,v)=>s+(v.foodCost||0),0);
+    const usado=vOk>0?r2(cOk/vOk*venta):null;
+    let comprado=0;
+    for(const g of D.gastos){
+      const f=llegadaDe(g); if(!f||f<desde||f>hasta) continue;
+      if(g.fijo||!['proveedor','costco','varios'].includes(g.cat||'proveedor')) continue;
+      if(g.partidas?.length) g.partidas.forEach(pt=>{ if(pt.u!=='pago'&&!pt.noInv) comprado+=Number(pt.i)||0; });
+      else comprado+=Number(g.monto)||0;
+    }
+    out.push({desde,hasta,venta,usado,comprado:r2(comprado),cobertura:venta>0?Math.round(vOk/venta*100):0,
+      dif:usado!=null?r2(comprado-usado):null});
+  }
+  return out.reverse();
+}
+function renderUsadoVsComprado(){
+  const S=usadoVsComprado(8); if(!S.length) return '';
+  const max=Math.max(1,...S.map(x=>Math.max(x.usado||0,x.comprado)));
+  const tU=r2(S.reduce((s,x)=>s+(x.usado||0),0)), tC=r2(S.reduce((s,x)=>s+x.comprado,0)), tD=r2(tC-tU);
+  const barra=(v,color)=>`<div style="height:7px;border-radius:4px;background:${color};width:${Math.max(2,Math.round(v/max*100))}%;"></div>`;
+  const veredicto=x=>{
+    if(x.usado==null) return '<span style="color:var(--text3);">sin costo</span>';
+    const p=x.usado>0?x.dif/x.usado:0;
+    if(p<-0.15) return `<span style="color:var(--red);font-weight:650;">faltan tickets ${fmt(-x.dif)}</span>`;
+    if(p>0.25) return `<span style="color:var(--goldd);font-weight:650;">se compró ${fmt(x.dif)} de más</span>`;
+    return '<span style="color:var(--accent);font-weight:650;">cuadra</span>';
+  };
+  return `<div class="card" style="margin-bottom:12px;">
+    <div class="sh"><span class="ct" style="margin-bottom:0;">Usado según recetas contra comprado</span>
+      <span style="font-size:11.5px;color:var(--text3);">últimas ${S.length} semanas</span></div>
+    <p style="font-size:11.5px;color:var(--text3);margin:4px 0 10px;line-height:1.45;">Si las recetas usaron mucho más de lo que se compró, faltan tickets por registrar. Si se compró mucho más, se está tirando, porcionando de más o guardando para la otra semana.</p>
+    ${S.map(x=>`<div style="padding:7px 0;border-top:1px solid var(--border);">
+      <div style="display:flex;justify-content:space-between;gap:8px;font-size:12.5px;flex-wrap:wrap;">
+        <span style="font-weight:600;">${fmtFechaC(x.desde)} al ${fmtFechaC(x.hasta)}</span>${veredicto(x)}</div>
+      <div style="display:grid;grid-template-columns:72px 1fr 82px;gap:6px;align-items:center;font-size:11.5px;margin-top:4px;">
+        <span style="color:var(--text3);">Recetas</span>${barra(x.usado||0,'var(--text3)')}<span class="mono" style="text-align:right;">${x.usado!=null?fmt(x.usado):'—'}</span>
+        <span style="color:var(--text3);">Compras</span>${barra(x.comprado,'var(--accent)')}<span class="mono" style="text-align:right;">${fmt(x.comprado)}</span></div>
+      ${x.cobertura<90?`<div style="font-size:11px;color:var(--text3);margin-top:2px;">${x.cobertura}% de la venta con costo completo: lo usado es estimado</div>`:''}
+    </div>`).join('')}
+    <div class="sr" style="font-weight:700;border-top:1px solid var(--border);padding-top:8px;"><span style="font-size:13px;">Total: recetas ${fmt(tU)} · compras ${fmt(tC)}</span>
+      <span class="mono" style="font-size:13px;color:${tD<-tU*0.15?'var(--red)':tD>tU*0.25?'var(--goldd)':'var(--accent)'};">${tD<0?'faltan ':'sobran '}${fmt(Math.abs(tD))}</span></div>
+  </div>`;
+}
 function renderInvCuadre(){
   const C=cuadreInventario(CUADRE_PER), T=C.tot;
   if(conteosCargando()) return `<div class="card" style="margin-bottom:12px;"><div class="ct">Cuadre de inventario</div>
@@ -19171,6 +19348,7 @@ function renderInvCuadre(){
     :'<p style="font-size:12.5px;color:var(--text3);">Todavía no hay dos conteos del mismo artículo en este período.</p>'}
   </div>
 
+  ${renderUsadoVsComprado()}
   ${renderCuadrePendientes(C)}
   ${renderMermaCard()}`;
 }
@@ -20034,6 +20212,7 @@ function renderCierreDia(){
     ${R.imposibles.length?`<div style="font-size:11.5px;color:var(--goldd);margin-top:8px;">Fuera de la cuenta por imposibles (revisa la unidad o la captura): ${R.imposibles.map(x=>`${esc(x.nombre)} — esperaba ${x.esperado}, contó ${x.contado} ${esc(x.unit)}`).join(' · ')}</div>`:''}
   </div>`;
 }
+const _recuento={};
 window.invGuardarCantidad=async(productoId,qty)=>{
   const valor=parseFloat(qty);
   if(isNaN(valor)||valor<0){toast('Cantidad inválida',2400,'warn');return;}
@@ -20043,6 +20222,11 @@ window.invGuardarCantidad=async(productoId,qty)=>{
     const prev=invStockUltimo(productoId,today())?.qty;
     if(it&&prev!=null&&valor>20&&valor>Math.max(prev,1)*10&&
        !confirm(`${it.nombre}: escribiste ${valor} ${it.unidadOf||it.unit}, y el último conteo fue ${prev}.\n\n¿Es correcto? (revisa que sea en ${it.unidadOf||it.unit}, no en gramos o mililitros)`)){
+      renderInv(); return;
+    }
+    // Al revés también: 1.5 cuando el último conteo fue 1,500 (kg contra g)
+    if(it&&prev!=null&&prev>20&&valor>0&&valor<prev/10&&
+       !confirm(`${it.nombre}: escribiste ${valor} ${it.unidadOf||it.unit}, y el último conteo fue ${prev}.\n\n¿Es correcto? (revisa la unidad: ${it.unidadOf||it.unit})`)){
       renderInv(); return;
     } }
   // ÚNICA TOMA POR DÍA: si ya existe captura del día, se ACTUALIZA (no se duplica).
@@ -20067,6 +20251,20 @@ window.invGuardarCantidad=async(productoId,qty)=>{
     ? r2(existe.esperado-((existe.qty||0)-(inv.qty||0)))
     : r2(inv.qty||0));
   const diferencia=esperado!=null?r2(valor-esperado):null;
+  // Ene-2027: el semestre cerró con $42.7k de "sobrantes" y $34.2k de
+  // "faltantes" en conteos: buena parte eran dedazos. Si la diferencia vale
+  // más de $500, se pide recontar SIN decir cuánto se esperaba (el conteo
+  // sigue a ciegas). Se guarda cuando el recuento repite el número, o al
+  // tercer intento.
+  if(SESSION?.tipo==='emp'&&diferencia!=null&&Math.abs(diferencia*(inv?.precio||0))>500){
+    const k=td+':'+productoId, r=_recuento[k]||{n:0,v:null};
+    if(r.v!==valor&&r.n<2){
+      _recuento[k]={n:r.n+1,v:valor};
+      toast(`${inv.nombre}: vuelve a contarlo con calma y escríbelo otra vez (en ${inv.unidadOf||inv.unit}).`,7000,'warn');
+      return false;
+    }
+    logAudit('conteo_recontado',{articulo:inv.nombre,veces:r.n+1,valor});
+  }
   const empNombre=SESSION?.nombre||(SESSION?.tipo==='admin'?'Admin':'Sin sesión');
   const extra={esperado,diferencia,precioUnit:inv?.precio||0,unit:inv?.unit||''};
   const captura=existe?
@@ -20242,13 +20440,14 @@ function renderInv(){
   if(invModoActivo==='control'&&!esDueno) invModoActivo='captura';
 
   // Render según modo
-  if(!isAdmin && invModoActivo!=='captura') invModoActivo='captura';
+  if(!isAdmin && !['captura','porciones'].includes(invModoActivo)) invModoActivo='captura';
   if(invModoActivo==='captura') renderInvCaptura();
   else if(invModoActivo==='dashboard') renderInvDashboard();
   else if(invModoActivo==='historial') renderInvHistorial();
   else if(invModoActivo==='admin') renderInvAdmin();
   else if(invModoActivo==='control') renderInvControl();
   else if(invModoActivo==='cuadre'){ const el=$('inv-content'); if(el) el.innerHTML=renderInvCuadre(); }
+  else if(invModoActivo==='porciones'){ const el=$('inv-content'); if(el) el.innerHTML=renderPorciones(); }
 }
 
 // ─── Modo CAPTURA (para chicas y admin) ───
@@ -21976,7 +22175,7 @@ const TOPPINGS_RETIRADOS=new Set(['Elote','Spread de matcha']);
 // Líneas de insumo que agregan los toppings elegidos de UN renglón.
 function ingsDeToppings(prodId,prep){
   const pp=PROD_PREP[prodId];
-  const tabla=pp&&pp.elige&&PREP_PORCION[pp.de];
+  const tabla=pp&&pp.elige&&porcionTabla(pp.de);
   if(!tabla||!prep||!prep.length) return {ings:[],faltan:[]};
   const ings=[], faltan=[];
   // Las ventas viejas guardaban los toppings JUNTOS en un solo texto:
@@ -22004,7 +22203,7 @@ function ingsDeToppings(prodId,prep){
 // las opciones de su lista por el número que se eligen.
 function costoToppings(prodId,prep){
   const pp=PROD_PREP[prodId];
-  const tabla=pp&&pp.elige&&PREP_PORCION[pp.de];
+  const tabla=pp&&pp.elige&&porcionTabla(pp.de);
   if(!tabla) return null;
   const costoDe=ing=>{ const inv=D.inventario.find(i=>i.id===ing.invId);
     const cu=inv&&costoPorUnidadReceta(inv,ing.unit); return cu==null?null:cu*parseFloat(ing.qty); };
@@ -22019,6 +22218,318 @@ function costoToppings(prodId,prep){
   if(!costos.length) return null;
   return {costo:costos.reduce((a,b)=>a+b,0)/costos.length*(pp.porciones||pp.elige),faltantes:[]};
 }
+
+// ══════════════════════════════════════════════════════════════
+// FICHAS DE PORCIÓN (ene-2027)
+// Semestre ago–dic: el food cost real salió en 32.8% y varios productos
+// se servían con más de lo que dice la receta. Cada producto se PESA en
+// cocina: lo que lleva, una foto de cómo debe salir y la fecha. Lo pesado
+// manda en la receta (y por lo tanto en el costo y en el inventario).
+//   · fichas/{prodId}       la ficha vigente (sin foto, pesa poco)
+//   · fichasFotos/{prodId}  la foto, se baja solo al verla o en el PDF
+//   · pesajes               lo que pesa el personal, espera aprobación
+//   · sistema/porciones     porciones de toppings pesadas (coctel, bowl,
+//                           ensalada): cambian la tabla PREP_PORCION
+// Una ficha vence a los 60 días: hay que volver a pesar.
+// ══════════════════════════════════════════════════════════════
+const FICHA_DIAS=60;
+let PORC_OVR={};
+try{ PORC_OVR=JSON.parse(localStorage.getItem('h5porc')||'{}')||{}; }catch(e){}
+// La tabla de toppings con lo pesado encima de lo estimado
+function porcionTabla(de){
+  const base=PREP_PORCION[de]; if(!base) return null;
+  const o=PORC_OVR[de]; if(!o) return base;
+  const t={};
+  for(const k in base) t[k]=(Number(o[k])>0)?[base[k][0],Number(o[k]),base[k][2]]:base[k];
+  return t;
+}
+function escucharPorciones(){
+  _unsubs.push(onSnapshot(doc(db,'sistema','porciones'),sn=>{
+    const d=sn.data(); PORC_OVR=d?.tablas||{};
+    try{ localStorage.setItem('h5porc',JSON.stringify(PORC_OVR)); }catch(e){}
+    if(READY) try{ scheduleRender(); }catch(e){}
+  },e=>console.warn('porciones:',e?.code||e)));
+}
+const NO_COMIDA=new Set(['desechables','equipo','limpieza']);
+const esEmpaque=inv=>!!inv&&NO_COMIDA.has(inv.catOf);
+const fichaDe=prodId=>(D.fichas||[]).find(f=>f.prodId===prodId)||null;
+const diasDesde=f=>f?Math.round((new Date(today()+'T12:00:00')-new Date(f+'T12:00:00'))/864e5):null;
+function fichaEstado(prodId){
+  const f=fichaDe(prodId); if(!f) return 'sin';
+  return diasDesde(f.fecha)>FICHA_DIAS?'vencida':'ok';
+}
+// Productos que llevan ficha: activos, sin combos (esos se arman de otros)
+function porcionesLista(){
+  const mov=movimientoPorProducto(4);
+  return D.productos.filter(p=>p.activo&&!COMBO_FIJOS[p.id])
+    .map(p=>({p,estado:fichaEstado(p.id),ficha:fichaDe(p.id),u:mov[p.id]?.u||0,imp:mov[p.id]?.imp||0}))
+    .sort((a,b)=>{ const o={sin:0,vencida:1,ok:2}; return o[a.estado]-o[b.estado]||b.imp-a.imp||a.p.nombre.localeCompare(b.p.nombre); });
+}
+const pesajesPend=()=>(D.pesajes||[]).filter(x=>x.estado==='pendiente').sort((a,b)=>(a.ts||0)-(b.ts||0));
+let PORC_TODOS=false;
+window.porcVerTodos=()=>{PORC_TODOS=!PORC_TODOS;renderAll();};
+function renderPorciones(){
+  const L=porcionesLista(), ok=L.filter(x=>x.estado==='ok').length;
+  const jefe=esAdminOGerente(), pend=pesajesPend();
+  const chip=e=>e==='ok'?'<span class="badge xg">Pesado</span>':e==='vencida'?'<span class="badge xy">Volver a pesar</span>':'<span class="badge xr">Sin pesar</span>';
+  const pct=L.length?Math.round(ok/L.length*100):0;
+  const vis=PORC_TODOS?L:L.slice(0,12);
+  return `<div class="card" style="margin-bottom:12px;" id="porc-card">
+    <div class="sh"><span class="ct" style="margin-bottom:0;">Porciones pesadas</span>
+      <span style="font-size:12.5px;color:var(--text3);font-variant-numeric:tabular-nums;">${ok} de ${L.length} pesados (${FICHA_DIAS} días)</span></div>
+    <div style="height:6px;border-radius:3px;background:var(--surface2);overflow:hidden;margin:2px 0 8px;"><div style="height:100%;width:${pct}%;background:var(--accent);"></div></div>
+    <p style="font-size:11.5px;color:var(--text3);margin:0 0 8px;line-height:1.45;">Pesa cada producto como sale a la mesa: lo pesado se vuelve la receta, el costo y lo que se descuenta del inventario. Primero los que más se venden.${jefe?'':' Lo que peses le llega al dueño para que lo apruebe.'}</p>
+    ${jefe&&pend.length?`<div style="background:var(--surface2);border-radius:var(--rsm);padding:9px 11px;margin-bottom:10px;">
+      <div style="font-size:12.5px;font-weight:700;margin-bottom:4px;">Pesajes del personal por revisar (${pend.length})</div>
+      ${pend.map(x=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 0;flex-wrap:wrap;">
+        <span style="font-size:12.5px;">${esc(x.nombre||'')} <span style="color:var(--text3);">· ${esc(x.por||'')} · ${fmtFechaC(x.fecha)}</span></span>
+        <span style="display:flex;gap:6px;"><button class="btn bp bsm" onclick="abrirPesar(${Number(x.prodId)},${Number(x.id)})">Revisar</button>
+        <button class="btn bs bsm" onclick="descartarPesaje(${Number(x.id)})">Descartar</button></span></div>`).join('')}</div>`:''}
+    ${vis.map(x=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 0;border-top:1px solid var(--border);flex-wrap:wrap;">
+      <div style="min-width:0;flex:1 1 180px;"><div style="font-size:13.5px;font-weight:600;">${esc(x.p.nombre)} ${chip(x.estado)}</div>
+        <div style="font-size:11.5px;color:var(--text3);">${x.ficha?`pesado el ${fmtFechaC(x.ficha.fecha)} por ${esc(x.ficha.por||'—')}`:'nunca se ha pesado'}${x.u?` · ${x.u} vendidos en 4 semanas`:''}</div></div>
+      <span style="display:flex;gap:6px;">${x.ficha?`<button class="btn bs bsm" onclick="verFicha(${x.p.id})">Ver ficha</button>`:''}
+        <button class="btn ${x.estado==='ok'?'bs':'bp'} bsm" onclick="abrirPesar(${x.p.id})">Pesar</button></span></div>`).join('')}
+    ${L.length>12?`<button class="btn bs bsm" style="margin-top:8px;" onclick="porcVerTodos()">${PORC_TODOS?'Ver menos':`Ver los ${L.length} productos`}</button>`:''}
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;"><button class="btn bd bsm" onclick="fichasPDF()"><svg class="ic" viewBox="0 0 24 24"><use href="#i-printer"/></svg> Fichas para cocina (PDF)</button></div>
+  </div>`;
+}
+// ── Ventana para pesar ──
+let PZ=null; // {prodId,pesajeId,foto,fotoNueva}
+function pzModal(){
+  let m=$('pz-modal'); if(m) return m;
+  m=document.createElement('div'); m.className='modal-bg'; m.id='pz-modal'; m.style.display='none';
+  m.onclick=e=>{ if(e.target===m) cerrarPesar(); };
+  m.innerHTML=`<div class="modal" style="max-width:560px;" role="dialog" aria-modal="true" aria-labelledby="pz-titulo">
+    <div class="modal-head"><span class="modal-title" id="pz-titulo">Pesar porción</span>
+      <button class="btn bs bxs" onclick="cerrarPesar()" aria-label="Cerrar"><svg class="ic" viewBox="0 0 24 24"><use href="#i-x"/></svg></button></div>
+    <div id="pz-cuerpo"></div></div>`;
+  document.body.appendChild(m); return m;
+}
+window.cerrarPesar=()=>{ const m=$('pz-modal'); if(m) m.style.display='none'; PZ=null; };
+window.abrirPesar=async(prodId,pesajeId)=>{
+  pzModal().style.display='flex';
+  PZ={prodId:prodId??null,pesajeId:pesajeId??null,foto:null,fotoNueva:false};
+  renderPesar();
+  // La foto de la ficha (o la del pesaje que se revisa) se baja aparte
+  const idFoto=pesajeId?`p-${pesajeId}`:(prodId!=null&&fichaDe(prodId)?.tieneFoto?String(prodId):null);
+  if(idFoto) try{ const sn=await getDoc(docRef('fichasFotos',idFoto)); const d=sn.exists()?sn.data():null;
+    if(d?.data&&PZ&&PZ.prodId===prodId&&!PZ.fotoNueva){ PZ.foto=d.data; pzPintaFoto(); } }catch(e){}
+};
+window.pzElegir=v=>{ if(!PZ) return; PZ.prodId=v?Number(v):null; PZ.foto=null; PZ.fotoNueva=false; renderPesar();
+  const f=PZ.prodId!=null&&fichaDe(PZ.prodId); if(f?.tieneFoto) getDoc(docRef('fichasFotos',String(PZ.prodId))).then(sn=>{ const d=sn.exists()?sn.data():null; if(d?.data&&PZ&&!PZ.fotoNueva){PZ.foto=d.data;pzPintaFoto();} }).catch(()=>{}); };
+function pzPintaFoto(){
+  const el=$('pz-foto-prev'); if(!el||!PZ) return;
+  el.innerHTML=PZ.foto?`<img src="${PZ.foto}" alt="Cómo debe salir" style="max-width:100%;max-height:220px;border-radius:var(--rsm);display:block;">`:'';
+}
+window.pzFoto=async inp=>{
+  const f=inp.files?.[0]; if(!f||!PZ) return;
+  try{ PZ.foto=await comprimirFoto(f,640,0.6); PZ.fotoNueva=true; pzPintaFoto(); }
+  catch(e){ toast('No se pudo leer la foto',3000,'warn'); }
+};
+// Líneas de la receta separadas en comida y empaque
+function pzLineas(prodId){
+  const rec=D.recetas.find(r=>r.prodId===prodId);
+  return (rec?.ings||[]).map((g,i)=>{
+    const inv=D.inventario.find(x=>x.id==g.invId)||D.inventario.find(x=>normInvNombre(x.nombre)===normInvNombre(g.nombre||''));
+    return {i,g,inv,empaque:esEmpaque(inv)};
+  });
+}
+const pzNum=id=>{ const v=($(id)?.value||'').trim(); if(v==='') return null; const n=parseFloat(v.replace(',','.')); return n>=0?n:NaN; };
+function pzLeer(){
+  const prodId=PZ.prodId, L=pzLineas(prodId), cambios=[], ings=[];
+  for(const x of L){
+    const n=x.empaque?null:pzNum('pz-i-'+x.i);
+    if(Number.isNaN(n)) return {error:`Revisa la cantidad de ${x.g.nombre}`};
+    const antes=parseFloat(x.g.qty);
+    if(n!=null&&Math.abs(n-(antes||0))>1e-9) cambios.push({invId:x.g.invId,nombre:x.g.nombre,antes:isNaN(antes)?null:antes,ahora:n,unit:x.g.unit||''});
+    ings.push(n!=null?{...x.g,qty:String(n)}:x.g);
+  }
+  const pp=PROD_PREP[prodId], tabla=pp?.elige&&porcionTabla(pp.de), top={};
+  if(tabla) for(const op of Object.keys(tabla)){
+    let n=pzNum('pz-t-'+op.replace(/\W/g,'_'));
+    if(Number.isNaN(n)) return {error:`Revisa la porción de ${op}`};
+    if(n==null) continue;
+    if(normUnit(tabla[op][2])==='l') n=n/1000; // se pesa en ml
+    if(Math.abs(n-tabla[op][1])>1e-9) top[op]=Math.round(n*10000)/10000;
+  }
+  return {ings,cambios,top,de:pp?.de||null,nota:($('pz-nota')?.value||'').trim()};
+}
+// Costo de la receta con las cantidades nuevas (sin guardar nada)
+function pzCosto(ings,top,de){
+  let c=0, falta=false;
+  for(const g of ings){ const inv=D.inventario.find(x=>x.id==g.invId); const cu=inv&&costoPorUnidadReceta(inv,g.unit);
+    const q=parseFloat(g.qty); if(cu==null||isNaN(q)){falta=true;continue;} c+=cu*q; }
+  const pp=PROD_PREP[PZ.prodId];
+  if(pp?.elige&&de){
+    const prev=PORC_OVR; PORC_OVR={...prev,[de]:{...(prev[de]||{}),...top}};
+    try{ const t=costoToppings(PZ.prodId); if(t?.costo!=null) c+=t.costo; } finally { PORC_OVR=prev; }
+  }
+  return {costo:Math.round(c*100)/100,falta};
+}
+window.pzRecalc=()=>{
+  if(!PZ||PZ.prodId==null) return;
+  const r=pzLeer(), el=$('pz-costo'); if(!el) return;
+  if(r.error){ el.textContent=r.error; return; }
+  const p=D.productos.find(x=>x.id===PZ.prodId), antes=foodCostProducto(PZ.prodId), nuevo=pzCosto(r.ings,r.top,r.de);
+  const pct=c=>p?.precio>0&&c!=null?` (${Math.round(c/p.precio*100)}%)`:'';
+  el.innerHTML=`Costo: ${antes.costo!=null?fmt(antes.costo)+pct(antes.costo):'—'} → <strong>${fmt(nuevo.costo)}${pct(nuevo.costo)}</strong>${nuevo.falta?' · hay insumos sin precio':''}`;
+};
+function renderPesar(){
+  const el=$('pz-cuerpo'); if(!el||!PZ) return;
+  const jefe=esAdminOGerente();
+  const pesaje=PZ.pesajeId?(D.pesajes||[]).find(x=>x.id===PZ.pesajeId):null;
+  const opts=porcionesLista().map(x=>`<option value="${x.p.id}" ${x.p.id===PZ.prodId?'selected':''}>${esc(x.p.nombre)}${x.estado==='ok'?'':x.estado==='vencida'?' · volver a pesar':' · sin pesar'}</option>`).join('');
+  if(PZ.prodId==null){
+    el.innerHTML=`<div class="fg"><label for="pz-prod">¿Qué producto vas a pesar?</label><select id="pz-prod" onchange="pzElegir(this.value)"><option value="">Elige…</option>${opts}</select></div>`;
+    return;
+  }
+  const p=D.productos.find(x=>x.id===PZ.prodId);
+  const L=pzLineas(PZ.prodId), comida=L.filter(x=>!x.empaque), emp=L.filter(x=>x.empaque);
+  const pp=PROD_PREP[PZ.prodId], tabla=pp?.elige&&porcionTabla(pp.de);
+  const prevIng=g=>{ const c=pesaje?.ings?.find(z=>String(z.invId)===String(g.invId)); return c?c.ahora:''; };
+  const prevTop=op=>{ const v=pesaje?.top?.[op]; if(v==null) return ''; return normUnit(tabla[op][2])==='l'?Math.round(v*1000*100)/100:v; };
+  const uPesa=u=>normUnit(u)==='l'?'ml':u;
+  const vTabla=(op)=>normUnit(tabla[op][2])==='l'?Math.round(tabla[op][1]*1000*100)/100:tabla[op][1];
+  el.innerHTML=`
+    <div class="fg"><label for="pz-prod">Producto</label><select id="pz-prod" onchange="pzElegir(this.value)" ${PZ.pesajeId?'disabled':''}>${opts}</select></div>
+    ${pesaje?`<p style="font-size:12.5px;color:var(--text2);margin:0 0 8px;">Lo pesó ${esc(pesaje.por||'')} el ${fmtFechaC(pesaje.fecha)}. Revisa y guarda para aplicarlo.${pesaje.nota?`<br>Nota: ${esc(pesaje.nota)}`:''}</p>`:''}
+    <p style="font-size:11.5px;color:var(--text3);margin:0 0 8px;line-height:1.45;">Arma el producto como sale a la mesa y pesa cada cosa. Si pesa lo mismo que la receta, deja el espacio vacío.</p>
+    ${comida.length?`<div style="font-size:12.5px;font-weight:700;margin:4px 0;">Lo que lleva</div>
+      ${comida.map(x=>`<div style="display:grid;grid-template-columns:1fr 92px 96px;gap:8px;align-items:center;padding:4px 0;border-top:1px solid var(--border);">
+        <label for="pz-i-${x.i}" style="font-size:13px;">${esc(x.g.nombre||x.inv?.nombre||'?')}</label>
+        <span style="font-size:11.5px;color:var(--text3);text-align:right;">receta ${x.g.qty||'—'} ${esc(x.g.unit||'')}</span>
+        <span style="display:flex;gap:4px;align-items:center;"><input id="pz-i-${x.i}" type="number" inputmode="decimal" step="any" min="0" placeholder="pesé" value="${prevIng(x.g)}" oninput="pzRecalc()" style="width:64px;padding:5px 6px;font-size:13px;"><span style="font-size:11.5px;color:var(--text3);">${esc(x.g.unit||'')}</span></span>
+      </div>`).join('')}`:'<p style="font-size:12.5px;color:var(--text3);">Este producto no tiene receta todavía: dale de alta en Recetas antes de pesarlo.</p>'}
+    ${tabla?`<div style="font-size:12.5px;font-weight:700;margin:10px 0 2px;">Porción de cada opción que se elige</div>
+      <p style="font-size:11.5px;color:var(--text3);margin:0 0 4px;">Cambia para todos los productos que usan esta lista (${esc(pp.de)}).${pp.porciones?` El producto lleva ${pp.porciones} porciones repartidas entre lo que se elige.`:''}</p>
+      ${Object.keys(tabla).map(op=>{const k=op.replace(/\W/g,'_');return `<div style="display:grid;grid-template-columns:1fr 92px 96px;gap:8px;align-items:center;padding:3px 0;border-top:1px solid var(--border);">
+        <label for="pz-t-${k}" style="font-size:13px;">${esc(op)}</label>
+        <span style="font-size:11.5px;color:var(--text3);text-align:right;">hoy ${vTabla(op)} ${esc(uPesa(tabla[op][2]))}</span>
+        <span style="display:flex;gap:4px;align-items:center;"><input id="pz-t-${k}" type="number" inputmode="decimal" step="any" min="0" placeholder="pesé" value="${prevTop(op)}" oninput="pzRecalc()" style="width:64px;padding:5px 6px;font-size:13px;"><span style="font-size:11.5px;color:var(--text3);">${esc(uPesa(tabla[op][2]))}</span></span></div>`;}).join('')}`:''}
+    ${emp.length?`<div style="font-size:11.5px;color:var(--text3);margin-top:8px;">Empaque: ${emp.map(x=>`${esc(x.g.nombre)} ${x.g.qty||''} ${esc(x.g.unit||'')}`).join(' · ')}</div>`:''}
+    <div class="fg" style="margin-top:12px;"><label for="pz-foto">Foto de cómo debe salir</label>
+      <input id="pz-foto" type="file" accept="image/*" capture="environment" onchange="pzFoto(this)"><div id="pz-foto-prev" style="margin-top:6px;"></div></div>
+    <div class="fg"><label for="pz-nota">Nota para cocina (opcional)</label><input id="pz-nota" type="text" placeholder="Ej. el aguacate en abanico, sin apretar" value="${esc(pesaje?.nota||fichaDe(PZ.prodId)?.nota||'')}"></div>
+    ${jefe?`<div id="pz-costo" style="font-size:13px;margin:6px 0 10px;font-variant-numeric:tabular-nums;" aria-live="polite"></div>`:''}
+    <button class="btn bp bfull" onclick="guardarPesar()" ${comida.length||tabla?'':'disabled'}>${jefe?'Guardar y aplicar a la receta':'Mandar al dueño'}</button>`;
+  pzPintaFoto(); if(jefe) pzRecalc();
+}
+window.guardarPesar=async()=>{
+  if(!PZ||PZ.prodId==null) return;
+  const r=pzLeer(); if(r.error){ toast(r.error,3000,'warn'); return; }
+  const p=D.productos.find(x=>x.id===PZ.prodId); if(!p) return;
+  const td=today(), quien=SESSION?.nombre||'—';
+  if(!esAdminOGerente()){
+    // El personal manda su pesaje; el dueño lo aplica
+    const id=Date.now();
+    const doc_={id,fecha:td,prodId:p.id,nombre:p.nombre,por:quien,porId:SESSION?.id||0,estado:'pendiente',
+      ings:r.cambios,top:r.top,de:r.de,nota:r.nota,tieneFoto:!!(PZ.foto&&PZ.fotoNueva),ts:id};
+    if(!await fsSet('pesajes',doc_)){ toast('No se guardó, intenta otra vez',3000,'error'); return; }
+    if(PZ.foto&&PZ.fotoNueva) await fsSet('fichasFotos',{id:`p-${id}`,data:PZ.foto,ts:id});
+    (D.pesajes=D.pesajes||[]).push(doc_);
+    logAudit('porcion_pesada',{producto:p.nombre,cambios:r.cambios.length,toppings:Object.keys(r.top).length,por:quien,pendiente:true});
+    avisarDueno(`${quien} pesó ${p.nombre}`,`${r.cambios.length} cantidad(es) distinta(s) a la receta${Object.keys(r.top).length?` y ${Object.keys(r.top).length} porción(es) de toppings`:''}. Revísalo en Inventario, Porciones.`,'pesaje');
+    toast('Listo: le llegó al dueño para que lo apruebe',3500);
+    cerrarPesar(); renderAll(); return;
+  }
+  const antes=foodCostProducto(p.id).costo;
+  const rec=D.recetas.find(x=>x.prodId===p.id);
+  if(r.cambios.length&&rec){
+    const upd={...rec,ings:r.ings};
+    if(!await fsSet('recetas',upd)){ toast('No se guardó la receta',3000,'error'); return; }
+    const ix=D.recetas.findIndex(x=>x.prodId===p.id); if(ix>=0) D.recetas[ix]=upd;
+  }
+  if(r.de&&Object.keys(r.top).length){
+    try{ await escrituraOk(setDoc(doc(db,'sistema','porciones'),{tablas:{[r.de]:r.top},ts:Date.now(),por:quien},{merge:true}));
+      PORC_OVR={...PORC_OVR,[r.de]:{...(PORC_OVR[r.de]||{}),...r.top}}; }
+    catch(e){ toast('No se guardaron las porciones de toppings',3000,'error'); return; }
+  }
+  const despues=foodCostProducto(p.id).costo;
+  let tieneFoto=!!fichaDe(p.id)?.tieneFoto;
+  if(PZ.foto&&(PZ.fotoNueva||PZ.pesajeId)){ if(await fsSet('fichasFotos',{id:String(p.id),data:PZ.foto,ts:Date.now()})) tieneFoto=true; }
+  const ficha={id:p.id,prodId:p.id,nombre:p.nombre,fecha:td,por:quien,precio:p.precio||0,
+    cambios:r.cambios,top:r.top,de:r.de,nota:r.nota,tieneFoto,costoAntes:antes??null,costoDespues:despues??null,ts:Date.now(),
+    ...(PZ.pesajeId?{pesajeId:PZ.pesajeId}:{})};
+  await fsSet('fichas',ficha);
+  const fx=(D.fichas=D.fichas||[]).findIndex(x=>x.prodId===p.id); if(fx>=0) D.fichas[fx]=ficha; else D.fichas.push(ficha);
+  if(PZ.pesajeId){
+    await fsSetCampos('pesajes',PZ.pesajeId,{estado:'aprobado',aprobadoPor:quien,aprobadoTs:Date.now()});
+    try{ await deleteDoc(docRef('fichasFotos',`p-${PZ.pesajeId}`)); }catch(e){}
+    const px=(D.pesajes||[]).find(x=>x.id===PZ.pesajeId); if(px) px.estado='aprobado';
+  }
+  logAudit('porcion_pesada',{producto:p.nombre,cambios:r.cambios.map(c=>`${c.nombre} ${c.antes??'—'}→${c.ahora} ${c.unit}`).join(', ')||'igual a la receta',
+    toppings:Object.entries(r.top).map(([k,v])=>`${k} ${v}`).join(', ')||'—',costoAntes:antes,costoDespues:despues});
+  toast(`${p.nombre}: ficha guardada${antes!=null&&despues!=null&&Math.abs(despues-antes)>=0.01?` · costo ${fmt(antes)} → ${fmt(despues)}`:''}`,4500);
+  cerrarPesar(); renderAll();
+};
+window.descartarPesaje=async id=>{
+  if(!esAdminOGerente()) return;
+  const x=(D.pesajes||[]).find(z=>z.id===id); if(!x) return;
+  if(!confirm(`¿Descartar el pesaje de ${x.nombre} que hizo ${x.por}?`)) return;
+  await fsSetCampos('pesajes',id,{estado:'descartado',aprobadoPor:SESSION?.nombre||'—',aprobadoTs:Date.now()});
+  try{ await deleteDoc(docRef('fichasFotos',`p-${id}`)); }catch(e){}
+  x.estado='descartado'; logAudit('pesaje_descartado',{producto:x.nombre,por:x.por});
+  renderAll();
+};
+// ── Ver ficha ──
+function fichaLineasCocina(prodId){
+  return pzLineas(prodId).filter(x=>!x.empaque).map(x=>`${x.g.nombre} · ${cantTxt(parseFloat(x.g.qty)||0,x.g.unit||'')}`);
+}
+window.verFicha=async prodId=>{
+  const p=D.productos.find(x=>x.id===prodId), f=fichaDe(prodId); if(!p) return;
+  pzModal().style.display='flex'; PZ={prodId,pesajeId:null,foto:null,fotoNueva:false,soloVer:true};
+  const emp=pzLineas(prodId).filter(x=>x.empaque);
+  const pp=PROD_PREP[prodId], tabla=pp?.elige&&porcionTabla(pp.de);
+  $('pz-cuerpo').innerHTML=`<div style="font-size:16px;font-weight:700;margin-bottom:2px;">${esc(p.nombre)}</div>
+    <div style="font-size:11.5px;color:var(--text3);margin-bottom:8px;">${f?`Pesado el ${fmtFecha(f.fecha)} por ${esc(f.por||'—')}`:'Sin pesar'}</div>
+    <div id="pz-foto-prev" style="margin-bottom:8px;"></div>
+    ${fichaLineasCocina(prodId).map(t=>`<div style="font-size:13.5px;padding:4px 0;border-top:1px solid var(--border);">${esc(t)}</div>`).join('')}
+    ${tabla?`<div style="font-size:12.5px;font-weight:700;margin:10px 0 2px;">Por cada opción elegida${pp.porciones?` (lleva ${pp.porciones} porciones en total)`:''}</div>
+      <div style="font-size:12.5px;color:var(--text2);line-height:1.6;">${Object.entries(tabla).map(([k,v])=>`${esc(k)} ${cantTxt(v[1],v[2])}`).join(' · ')}</div>`:''}
+    ${emp.length?`<div style="font-size:11.5px;color:var(--text3);margin-top:8px;">Empaque: ${emp.map(x=>esc(x.g.nombre)).join(' · ')}</div>`:''}
+    ${f?.nota?`<div style="font-size:12.5px;margin-top:8px;">Nota: ${esc(f.nota)}</div>`:''}
+    <button class="btn bp bfull" style="margin-top:12px;" onclick="abrirPesar(${prodId})">Volver a pesar</button>`;
+  if(f?.tieneFoto) try{ const sn=await getDoc(docRef('fichasFotos',String(prodId))); const d=sn.exists()?sn.data():null; if(d?.data&&PZ?.prodId===prodId){PZ.foto=d.data;pzPintaFoto();} }catch(e){}
+};
+// ── Fichas para cocina en PDF: una por producto, dos por hoja ──
+window.fichasPDF=async()=>{
+  const J=window.jspdf?.jsPDF; if(!J){toast('Cargando la librería de PDF, intenta otra vez',2500,'warn');return;}
+  const L=porcionesLista().filter(x=>(D.recetas.find(r=>r.prodId===x.p.id)?.ings||[]).length);
+  if(!L.length){toast('No hay productos con receta',2500,'warn');return;}
+  toast('Armando las fichas…',2500);
+  const fotos={};
+  await Promise.all(L.filter(x=>x.ficha?.tieneFoto).map(async x=>{ try{ const sn=await getDoc(docRef('fichasFotos',String(x.p.id))); if(sn.exists()) fotos[x.p.id]=sn.data().data; }catch(e){} }));
+  const doc_=new J(); const W=doc_.internal.pageSize.getWidth(), H=doc_.internal.pageSize.getHeight();
+  const limpio=t=>String(t||'').normalize('NFC').replace(/[^\x20-\x7E -ÿ]/g,'');
+  const alto=(H-24)/2;
+  L.forEach((x,k)=>{
+    if(k&&k%2===0) doc_.addPage();
+    const y0=12+(k%2)*alto;
+    doc_.setDrawColor(200); doc_.roundedRect(10,y0,W-20,alto-6,3,3);
+    doc_.setFont('helvetica','bold'); doc_.setFontSize(15); doc_.text(limpio(x.p.nombre),16,y0+10);
+    doc_.setFont('helvetica','normal'); doc_.setFontSize(9); doc_.setTextColor(110);
+    doc_.text(limpio(x.ficha?`Pesado el ${fmtFecha(x.ficha.fecha)} por ${x.ficha.por||''}`:'SIN PESAR: cantidades de la receta'),16,y0+16);
+    doc_.setTextColor(0);
+    const fx=fotos[x.p.id]; let tx=16;
+    if(fx){ try{ doc_.addImage(fx,'JPEG',16,y0+20,62,62,undefined,'FAST'); tx=84; }catch(e){} }
+    let y=y0+24; doc_.setFontSize(11);
+    fichaLineasCocina(x.p.id).forEach(t=>{ if(y<y0+alto-24){ doc_.text(limpio('- '+t),tx,y); y+=6; } });
+    const pp=PROD_PREP[x.p.id], tabla=pp?.elige&&porcionTabla(pp.de);
+    if(tabla){ y+=2; doc_.setFont('helvetica','bold'); doc_.setFontSize(10);
+      doc_.text(limpio(`Por cada opcion elegida${pp.porciones?` (${pp.porciones} porciones en total)`:''}:`),tx,y); y+=5;
+      doc_.setFont('helvetica','normal'); doc_.setFontSize(9.5);
+      const txt=Object.entries(tabla).map(([k2,v])=>`${k2} ${cantTxt(v[1],v[2])}`).join('  ·  ');
+      doc_.splitTextToSize(limpio(txt),W-tx-16).forEach(l=>{ if(y<y0+alto-14){ doc_.text(l,tx,y); y+=4.6; } }); }
+    const emp=pzLineas(x.p.id).filter(z=>z.empaque).map(z=>z.g.nombre);
+    doc_.setFontSize(9); doc_.setTextColor(110);
+    if(emp.length) doc_.text(doc_.splitTextToSize(limpio('Empaque: '+emp.join(', ')),W-36)[0],16,y0+alto-16);
+    if(x.ficha?.nota) doc_.text(doc_.splitTextToSize(limpio('Nota: '+x.ficha.nota),W-36)[0],16,y0+alto-11);
+    doc_.setTextColor(0);
+  });
+  doc_.save(`Fichas de porcion ${marcaPlano()} ${today()}.pdf`);
+  logAudit('fichas_pdf',{productos:L.length,conFoto:Object.keys(fotos).length});
+};
 
 // El coctel de UNA fruta se hace con la receta del coctel de esa fruta.
 // Devuelve el producto cuya receta manda para esta venta.
@@ -22160,12 +22671,29 @@ window.guardarMerma=async()=>{
   const sel=$('merma-insumo');
   const inv=D.inventario.find(x=>x.id==sel?.value);
   if(!inv){toast('Elige un insumo',2400,'warn');return;}
-  const qty=parseFloat($('merma-qty')?.value);
+  let qty=parseFloat($('merma-qty')?.value);
   if(!qty||qty<=0){toast('Ingresa la cantidad',2400,'warn');return;}
   const motivo=$('merma-motivo')?.value||'otro';
   const notas=$('merma-notas')?.value?.trim()||'';
   // Costo de lo perdido (precio del inventario es por su propia unidad)
-  const costo=(inv.precio>0)?Math.round(inv.precio*qty*100)/100:0;
+  let costo=(inv.precio>0)?Math.round(inv.precio*qty*100)/100:0;
+  // Ene-2027: el 5-ago se registraron "1,300 kg" de jícama (eran 1.3 kg) y
+  // la merma del semestre salió en $32,500. Tres frenos antes de guardar:
+  const un=inv.unidadOf||inv.unit||'';
+  const u=normUnit(inv.unit);
+  if((u==='kg'||u==='l')&&qty>=50){
+    const alt=Math.round(qty)/1000;
+    if(confirm(`Escribiste ${qty.toLocaleString('es-MX')} ${un} de ${inv.nombre}${costo?' ('+fmt(costo)+')':''}.\n\n¿Quisiste decir ${alt.toLocaleString('es-MX')} ${un} (${qty.toLocaleString('es-MX')} ${u==='kg'?'g':'ml'})?\n\nAceptar = corregir a ${alt.toLocaleString('es-MX')} ${un}\nCancelar = dejar ${qty.toLocaleString('es-MX')} ${un}`)){
+      qty=alt; costo=(inv.precio>0)?Math.round(inv.precio*qty*100)/100:0;
+      if($('merma-qty')) $('merma-qty').value=qty;
+    }
+  }
+  if(costo>2000&&!esAdminOGerente()){
+    toast(`Una merma de ${fmt(costo)} es muy grande para registrarla desde aquí. Revisa la cantidad o avísale al dueño.`,7000,'warn');
+    $('merma-qty')?.focus(); return;
+  }
+  if((inv.qty||0)>0&&qty>(inv.qty||0)*1.5&&!confirm(`Vas a tirar ${qty.toLocaleString('es-MX')} ${un} de ${inv.nombre}, pero el sistema dice que hay ${(inv.qty||0).toLocaleString('es-MX')} ${un}.\n\n¿La cantidad está bien?`)) return;
+  if(costo>400&&!confirm(`Esta merma vale ${fmt(costo)} (${qty.toLocaleString('es-MX')} ${un} de ${inv.nombre}).\n\n¿Está bien?`)) return;
   // 1) Descontar del inventario
   const nuevoQty=Math.max(0,Math.round(((inv.qty||0)-qty)*1000)/1000);
   await fsSetCampos('inventario',inv.id,{qty:nuevoQty});
@@ -22696,6 +23224,7 @@ window.cstSiguiente=()=>{
 
 function renderRecetas(){
   renderHuerfanos();
+  { const el=$('rec-porciones'); if(el) try{ el.innerHTML=renderPorciones(); }catch(e){ console.warn('porciones:',e); } }
   renderCosteoGuia();
   renderFoodCost();
   const q=($('rec-q')?.value||'').toLowerCase();
@@ -24040,6 +24569,14 @@ function atencionDueno(){
       out.push({sev:2,txt:`Cierre de la semana pasada: venta ${fmt(S.U.ing)}, utilidad ${fmt(S.U.util)}`,
         det:`Mandado: ${dif>=0?'sobró':'te pasaste por'} ${fmt(Math.abs(dif))} · toca para ver el reporte completo`,ir:'cierresem'}); }
   }catch(e){}
+  // Ene-2027: fichas de porción. Lo que el personal pesó espera aprobación;
+  // los productos sin pesar (o con ficha de más de 60 días), por lo que venden.
+  try{ const pp=pesajesPend();
+    if(pp.length) out.push({sev:1,txt:`${pp.length} pesaje${pp.length===1?'':'s'} de porción por revisar`,det:pp.slice(0,3).map(x=>`${x.nombre} (${x.por})`).join(' · '),ir:'porciones'});
+    const L=porcionesLista(), sin=L.filter(x=>x.estado!=='ok'&&x.u>0);
+    if(sin.length) out.push({sev:2,txt:`${sin.length} producto${sin.length===1?'':'s'} que se vende${sin.length===1?'':'n'} sin porción pesada`,
+      det:sin.slice(0,3).map(x=>x.p.nombre+(x.estado==='vencida'?' (volver a pesar)':'')).join(' · '),ir:'porciones'});
+  }catch(e){}
   // v15.98: el cuadre de la semana pasada, si faltó más del 3% de la venta
   try{ const C=cuadreInventario('semana_pasada');
     if(C.venta>0&&C.tot.falta/C.venta>0.03) out.push({sev:1,txt:`Cuadre de la semana pasada: faltaron ${fmt(C.tot.falta)} de inventario (${(C.tot.falta/C.venta*100).toFixed(1)}% de la venta)`,
@@ -24116,6 +24653,7 @@ window.dbIr=ir=>{
   if(ir==='respaldo'){ go('dashboard'); const d=$('db-mas'); if(d) d.open=true; $('db-respaldo')?.scrollIntoView({behavior:'smooth',block:'center'}); return; }
   if(ir==='lecturas'){ go('dashboard'); const d=$('db-mas'); if(d) d.open=true; $('db-lecturas')?.scrollIntoView({behavior:'smooth',block:'center'}); return; }
   if(ir==='cierresem'){ go('reportes'); setRpTab('semana'); return; }
+  if(ir==='porciones'){ go('inventario'); setInvMode('porciones'); return; }
   if(ir==='fijos'){ const d=$('db-fijos-det'); if(d){ d.open=true; d.scrollIntoView({behavior:'smooth',block:'start'}); } return; }
   go(ir);
 };
@@ -25738,6 +26276,7 @@ function renderAjustes(){
     };
     const AUDIT_LABELS={
       venta_anulada:'Venta anulada',corte_realizado:'Corte de caja',
+      porcion_pesada:'Porción pesada',pesaje_descartado:'Pesaje descartado',fichas_pdf:'Fichas para cocina (PDF)',conteo_recontado:'Conteo recontado',
       corte_eliminado:'Corte ELIMINADO',movimiento_efectivo:'Movimiento de efectivo',
       movimiento_eliminado:'Movimiento ELIMINADO',gasto_eliminado:'Gasto ELIMINADO',
       nomina_pagada:'Nómina pagada',nomina_pago_eliminado:'Pago nómina ELIMINADO',

@@ -2,7 +2,8 @@ rules_version = '2';
 // ══════════════════════════════════════════════════════════════
 // EL HUERTO — Reglas Firestore v3 (identidad por persona)
 //
-// PUBLICADAS el 10-nov-2026. v3.3 (2-dic): la cajera manda la foto de la
+// PUBLICADAS el 10-nov-2026. v3.4 (dic): fichas de porción — el personal
+// pesa y manda (pesajes), el dueño o la gerente aplican. v3.3 (2-dic): la cajera manda la foto de la
 // mercancía que llega (ticketsPend). v3.2 (28-nov): el personal solo cambia lo que
 // usa para vender, contar y cerrar (ventas sin tocar el dinero, existencias
 // sin tocar precios); borrar y editar recetas/productos es del dueño o la
@@ -80,7 +81,7 @@ service cloud.firestore {
       // Lo demás (metas del mes, pantalla, pedido de desechables, migraciones): el personal.
       allow write: if esStaff()
         && (!(id in ['avisos', 'marca', 'respaldo']) || esAdmin())
-        && (id != 'config' || esAdminOGerente());
+        && (!(id in ['config', 'porciones']) || esAdminOGerente());
     }
 
     // ── v3.2: lo que el personal toca al vender, contar y cerrar ──
@@ -118,6 +119,20 @@ service cloud.firestore {
       allow read: if esStaff();
       allow create: if esAdmin() || (esStaff() && request.resource.data.estado == 'pendiente');
       allow update, delete: if esAdmin();
+    }
+
+    // v3.4: fichas de porción. La ficha y su foto las escribe el dueño o la
+    // gerente; la cajera pesa, sube su foto (id "p-…") y manda el pesaje.
+    match /fichas/{id}      { allow read: if esStaff(); allow write: if esJefe(); }
+    match /fichasFotos/{id} {
+      allow read: if esStaff();
+      allow write: if esJefe();
+      allow create: if esStaff() && id.matches('p-[0-9]+');
+    }
+    match /pesajes/{id} {
+      allow read: if esStaff();
+      allow create: if esJefe() || (esStaff() && request.resource.data.estado == 'pendiente');
+      allow update, delete: if esJefe();
     }
 
     // ── Solo el dueño ──
@@ -172,10 +187,12 @@ service cloud.firestore {
       // v3.2: el personal crea y actualiza; borrar es solo del dueño o la gerente
       allow create, update: if esStaff()
         && !(col in ['nomPagos','gastos','usuarios','auditLog','fondoAhorro','sueldos','cortes','extras','kpiCaptura','provDir','ordenesCompra','empleados','productos','sistema',
-                     'ventas','inventario','recetas','subs','pedidos','ticketsFotos','ticketsPend','prepedidos']);
+                     'ventas','inventario','recetas','subs','pedidos','ticketsFotos','ticketsPend','prepedidos',
+                     'fichas','fichasFotos','pesajes']);
       allow delete: if esJefe()
         && !(col in ['nomPagos','gastos','usuarios','auditLog','fondoAhorro','sueldos','cortes','extras','kpiCaptura','provDir','ordenesCompra','empleados','productos','sistema',
-                     'ventas','inventario','recetas','subs','pedidos','ticketsFotos','ticketsPend','prepedidos']);
+                     'ventas','inventario','recetas','subs','pedidos','ticketsFotos','ticketsPend','prepedidos',
+                     'fichas','fichasFotos','pesajes']);
     }
   }
 }
