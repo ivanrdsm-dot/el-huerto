@@ -68,7 +68,7 @@ nav button[aria-current=page]{color:var(--accent)}
 .lane{grid-column:span 1;border:1px solid var(--border);background:var(--surface);border-radius:8px;padding:5px 3px 4px;text-align:center;min-height:86px;
   display:flex;flex-direction:column;justify-content:space-between;overflow:hidden}
 .lane.doble{grid-column:span 2}
-.lane .n{font-size:11px;font-weight:700;color:var(--text3)}
+.lane .n{font-size:11px;font-weight:700;color:var(--text3);line-height:1.25}
 .lane .nm{font-size:10.5px;line-height:1.15;word-break:break-word;flex:1;display:flex;align-items:center;justify-content:center;padding:2px 0}
 .lane .st{font-size:12px;font-weight:700}
 .lane.vacio{border-style:dashed;background:transparent}
@@ -120,29 +120,31 @@ dialog h2{margin:0 0 4px;font-size:18px}
    Independiente del sistema de El Huerto: guarda en este aparato
    (localStorage, llave propia) y se respalda con un archivo.
    ════════════════════════════════════════════════════════════════ */
-const KEY='maquina.v1', KEY_BORR='maquina.v1.conteo';
+const KEY='maquina.v2', KEY_BORR='maquina.v2.conteo';
 
 /* Lo que se alcanzó a leer en la foto del 7 dic 2026. "confirmar" = no se
    distinguía bien la marca; el dueño lo corrige desde la app. */
 function semilla(){
   const P=[
-    ['cheetos','Cheetos Poffs',0],['ruffles','Ruffles Queso',0],
-    ['susa-ench','Susalitas Enchiladas (Susalia horneadas)',0],['susa-flama','Susalitas Flama (Susalia horneadas)',0],
-    ['rancheritos','Rancheritos Original',0],['skwinkles','Skwinkles Rellenos',0],
-    ['barra-negra','Barra envoltura negra/azul',1],['hersheys','Hershey\'s',1],['snickers','Snickers',0],
-    ['barra-verde','Barra verde (¿Nature Valley?)',1],['barra-naranja','Barra de proteína naranja (¿Green?)',1],
-    ['topo','Topo Chico botella',0],
-    ['lata-roja','Lata roja',1],['lata-amarilla','Lata amarilla',1],['lata-verde','Lata verde',1],
-    ['lata-rosa','Lata rosa',1],['lata-verde-claro','Lata verde claro',1],['lata-azul','Lata azul',1],['lata-morada','Lata morada',1]
-  ].map(([id,nombre,c])=>({id,nombre,costoPaq:null,pzasPaq:null,precio:null,bodega:0,confirmar:!!c}));
+    ['cheetos','Cheetos Poffs',20,0],['ruffles','Ruffles Queso',20,0],
+    ['susa-ench','Susalitas Enchiladas (Susalia horneadas)',20,0],['susa-flama','Susalitas Flama (Susalia horneadas)',20,0],
+    ['rancheritos','Rancheritos Original',20,0],['skwinkles','Skwinkles Rellenos',10,0],
+    ['barra-negra','Barrita envoltura negra/azul',20,1],['hersheys','Hershey\'s',10,1],['snickers','Snickers',22,0],
+    ['barra-verde','Barrita verde (¿Nature Valley?)',15,1],['barra-naranja','Barrita de proteína Green Mountain (naranja)',15,0],
+    ['topo','Topo Chico botella',25,0],
+    ['agua-roja','Agua mineral lata roja',15,1],['agua-amarilla','Agua mineral lata amarilla',15,1],['agua-verde','Agua mineral lata verde',15,1],
+    ['agua-rosa','Agua mineral lata rosa',15,1],['agua-verde-claro','Agua mineral lata verde claro',15,1],
+    ['lata-azul','Lata azul',20,1],['lata-morada','Lata morada',20,1],['coca','Coca-Cola lata',20,0]
+  ].map(([id,nombre,precio,c])=>({id,nombre,costoPaq:null,pzasPaq:null,precio,bodega:0,confirmar:!!c}));
+  // [charola, carril, producto, doble, precio propio del carril si difiere del producto]
   const L=[
     [1,11,'cheetos',1],[1,13,'ruffles',1],[1,15,'susa-ench',1],[1,17,'susa-flama',1],
-    [2,21,'rancheritos',1],[2,22,'skwinkles'],[2,23,'barra-negra'],[2,24,'skwinkles'],[2,25,'hersheys'],[2,26,'snickers'],[2,27,null],
-    [3,30,'barra-verde'],[3,31,'barra-naranja'],[3,32,'barra-verde'],[3,33,'barra-negra'],[3,34,'barra-verde'],[3,35,'barra-naranja'],[3,36,'barra-verde'],[3,37,'barra-naranja'],
-    [4,40,'topo'],[4,41,'topo'],[4,42,null],[4,43,null],[4,44,null],[4,45,null],[4,46,null],[4,47,null],
-    [5,50,'lata-roja'],[5,51,'lata-amarilla'],[5,52,'lata-roja'],[5,53,'lata-verde'],[5,54,'lata-rosa'],[5,55,'lata-verde-claro'],[5,56,'lata-rosa'],[5,57,'lata-amarilla'],
-    [6,60,'lata-azul'],[6,61,'lata-morada'],[6,62,null],[6,63,null],[6,64,null],[6,65,null],[6,66,null],[6,67,null]
-  ].map(([charola,n,pid,doble])=>({n,charola,doble:!!doble,pid:pid||null,cap:null,stock:null}));
+    [2,21,'rancheritos',1],[2,22,'skwinkles'],[2,23,'barra-negra'],[2,24,'skwinkles',0,20],[2,25,'hersheys'],[2,26,'snickers'],[2,27,null],
+    [3,30,'barra-verde'],[3,31,'barra-naranja'],[3,32,'barra-verde'],[3,33,'barra-negra',0,15],[3,34,'barra-verde'],[3,35,'barra-naranja'],[3,36,'barra-verde'],[3,37,'barra-naranja'],
+    [4,40,'topo'],[4,41,'topo'],[4,42,null,0,20],[4,43,null,0,20],[4,44,null,0,20],[4,45,null,0,20],[4,46,null,0,20],[4,47,null,0,20],
+    [5,50,'agua-roja'],[5,51,'agua-amarilla'],[5,52,'agua-roja'],[5,53,'agua-verde'],[5,54,'agua-rosa'],[5,55,'agua-verde-claro'],[5,56,'agua-rosa'],[5,57,'agua-amarilla'],
+    [6,60,'lata-azul'],[6,61,'lata-morada'],[6,62,'coca'],[6,63,'coca'],[6,64,'coca'],[6,65,'coca'],[6,66,'coca'],[6,67,'coca']
+  ].map(([charola,n,pid,doble,precio])=>({n,charola,doble:!!doble,pid:pid||null,cap:null,stock:pid==='coca'?0:null,precio:precio||null}));
   return {v:1,cfg:{comPct:4,comIva:false,pctTarjeta:100,margenMeta:30,dias:14},productos:P,carriles:L,visitas:[],compras:[]};
 }
 
@@ -176,9 +178,11 @@ let tT; function aviso(m){ const t=$('#toast'); t.textContent=m; t.classList.add
 // Comisión efectiva por cada peso vendido: % de la terminal, con IVA si no viene
 // incluido, y solo sobre la parte que se cobra con tarjeta.
 function tasaCom(){ const c=S.cfg; return (c.comPct/100)*(c.comIva?1.16:1)*(c.pctTarjeta/100); }
+// El precio manda por carril (así se programa la máquina); si el carril no tiene uno propio, usa el del producto.
+function pv(l){ const p=prod(l.pid); return l.precio>0?l.precio:(p&&p.precio>0?p.precio:null); }
 function costoU(p){ return (p&&p.costoPaq>0&&p.pzasPaq>0)?p.costoPaq/p.pzasPaq:null; }
-function calc(p){
-  const costo=costoU(p), precio=p.precio>0?p.precio:null, t=tasaCom(), meta=S.cfg.margenMeta/100;
+function calc(p,pr){
+  const costo=costoU(p), precio=pr>0?pr:(p.precio>0?p.precio:null), t=tasaCom(), meta=S.cfg.margenMeta/100;
   const r={costo,precio,com:null,gan:null,margen:null,sugerido:null,estado:'falta'};
   if(costo!=null && 1-t-meta>0) r.sugerido=Math.ceil(costo/(1-t-meta)-1e-9);
   if(precio==null||costo==null) return r;
@@ -223,7 +227,7 @@ function cab(t,s){ $('#titulo').textContent=t; $('#sub').textContent=s||''; }
 function pendientes(){
   const usados=new Set(S.carriles.map(l=>l.pid).filter(Boolean)); const ps=S.productos.filter(p=>usados.has(p.id));
   return {confirmar:ps.filter(p=>p.confirmar).length, sinCosto:ps.filter(p=>costoU(p)==null).length,
-          sinPrecio:ps.filter(p=>!(p.precio>0)).length, sinCap:S.carriles.filter(l=>l.pid&&!(l.cap>0)).length,
+          sinPrecio:S.carriles.filter(l=>l.pid&&pv(l)==null).length, sinCap:S.carriles.filter(l=>l.pid&&!(l.cap>0)).length,
           sinConteo:S.carriles.filter(l=>l.pid&&l.stock==null).length};
 }
 function vMaquina(){
@@ -232,11 +236,11 @@ function vMaquina(){
   const pe=pendientes(), faltas=[];
   if(pe.confirmar) faltas.push(`<b>${pe.confirmar}</b> producto(s) por confirmar el nombre`);
   if(pe.sinCap) faltas.push(`<b>${pe.sinCap}</b> carril(es) sin capacidad`);
-  if(pe.sinPrecio) faltas.push(`<b>${pe.sinPrecio}</b> producto(s) sin precio de venta`);
+  if(pe.sinPrecio) faltas.push(`<b>${pe.sinPrecio}</b> carril(es) sin precio de venta`);
   if(pe.sinCosto) faltas.push(`<b>${pe.sinCosto}</b> producto(s) sin costo`);
   if(pe.sinConteo) faltas.push(`<b>${pe.sinConteo}</b> carril(es) sin primer conteo`);
   let piezas=0,valor=0,vacios=0,bajos=0;
-  S.carriles.forEach(l=>{ if(!l.pid){ return; } const p=prod(l.pid); piezas+=l.stock||0; valor+=(l.stock||0)*(p&&p.precio>0?p.precio:0);
+  S.carriles.forEach(l=>{ if(!l.pid){ return; } const p=prod(l.pid); piezas+=l.stock||0; valor+=(l.stock||0)*(pv(l)||0);
     if(l.stock===0) vacios++; else if(l.cap>0&&l.stock!=null&&l.stock/l.cap<=.25) bajos++; });
   let h=`<div class="kpis">
     <div class="kpi"><b class="num">${piezas}</b><span>piezas en la máquina</span></div>
@@ -253,7 +257,7 @@ function vMaquina(){
       else if(l.stock==null){ st='¿?'; }
       else { st=l.stock+(l.cap>0?'/'+l.cap:''); cls+=l.stock===0?' s-bad':(l.cap>0&&l.stock/l.cap<=.25?' s-warn':' s-ok'); }
       h+=`<button class="${cls}" onclick="dlgCarril(${l.n})" aria-label="Carril ${l.n}: ${esc(p?p.nombre:'vacío')}${st?', '+st:''}">
-        <span class="n">${l.n}</span><span class="nm">${esc(p?p.nombre:'vacío')}${p&&p.confirmar?' ❓':''}</span><span class="st num">${st||'&nbsp;'}</span></button>`;
+        <span class="n">${l.n}${pv(l)!=null?'<br>$'+pv(l):''}</span><span class="nm">${esc(p?p.nombre:'vacío')}${p&&p.confirmar?' ❓':''}</span><span class="st num">${st||'&nbsp;'}</span></button>`;
     });
     h+='</div></div>';
   });
@@ -274,6 +278,7 @@ function dlgCarril(n){
     <div id="c-nvo" hidden><label for="c-nombre">Nombre del producto nuevo</label><input id="c-nombre" autocomplete="off"></div>
     <div class="row"><div class="grow"><label for="c-cap">Capacidad (piezas lleno)</label><input id="c-cap" inputmode="numeric" value="${l.cap??''}"></div>
     <div class="grow"><label for="c-stock">Hay ahorita</label><input id="c-stock" inputmode="numeric" value="${l.stock??''}"></div></div>
+    <label for="c-precio">Precio en este carril ($)</label><input id="c-precio" inputmode="decimal" value="${l.precio??''}" placeholder="${p&&p.precio>0?'Igual que el producto: $'+p.precio:'Sin precio'}">
     <label class="row" style="margin-top:14px"><input type="checkbox" id="c-doble" style="width:22px;min-height:22px" ${l.doble?'checked':''}> Carril doble (dos espirales)</label>
     <p class="muted">Cambiar "Hay ahorita" aquí es una corrección: no cuenta como venta. Las ventas se registran en Conteo.</p>
     <div class="acts">${p?`<button type="button" class="btn" onclick="cerrar();dlgProducto('${esc(p.id)}')">Editar producto</button>`:''}
@@ -285,7 +290,7 @@ function guardarCarril(n){
   if(pid==='__nuevo'){ const nm=$('#c-nombre').value.trim(); if(!nm){ aviso('Escribe el nombre del producto'); return; }
     const p={id:nuevoId(),nombre:nm,costoPaq:null,pzasPaq:null,precio:null,bodega:0,confirmar:false}; S.productos.push(p); pid=p.id; }
   if((pid||null)!==l.pid){ delete borr[l.n]; guardarBorr(); }
-  l.pid=pid||null; l.cap=ent($('#c-cap').value)||null; l.stock=l.pid?ent($('#c-stock').value):null; l.doble=$('#c-doble').checked;
+  l.pid=pid||null; l.cap=ent($('#c-cap').value)||null; l.stock=l.pid?ent($('#c-stock').value):null; l.doble=$('#c-doble').checked; l.precio=num($('#c-precio').value);
   guardar(); cerrar(); pintar(); aviso('Carril '+n+' guardado');
 }
 function quitarCarril(n){ if(!confirm('¿Quitar el carril '+n+' del mapa?')) return; S.carriles=S.carriles.filter(x=>x.n!==n); delete borr[n]; guardarBorr(); guardar(); cerrar(); pintar(); }
@@ -296,7 +301,7 @@ function dlgCarrilNuevo(){
 }
 function crearCarril(){ const n=ent($('#n-n').value), ch=ent($('#n-ch').value);
   if(!n||!ch){ aviso('Pon número y charola'); return; } if(S.carriles.some(l=>l.n===n)){ aviso('Ese carril ya existe'); return; }
-  S.carriles.push({n,charola:ch,doble:false,pid:null,cap:null,stock:null}); guardar(); cerrar(); pintar(); dlgCarril(n); }
+  S.carriles.push({n,charola:ch,doble:false,pid:null,cap:null,stock:null,precio:null}); guardar(); cerrar(); pintar(); dlgCarril(n); }
 
 /* ── producto ── */
 function dlgProducto(id){
@@ -305,7 +310,7 @@ function dlgProducto(id){
     <label for="p-nombre">Nombre</label><input id="p-nombre" value="${esc(p.nombre)}" autocomplete="off">
     <div class="row"><div class="grow"><label for="p-costo">Costo de la caja o paquete ($)</label><input id="p-costo" inputmode="decimal" value="${p.costoPaq??''}" oninput="vistaProd()"></div>
     <div class="grow"><label for="p-pzas">Piezas que trae</label><input id="p-pzas" inputmode="numeric" value="${p.pzasPaq??''}" oninput="vistaProd()"></div></div>
-    <div class="row"><div class="grow"><label for="p-precio">Precio de venta en la máquina ($)</label><input id="p-precio" inputmode="decimal" value="${p.precio??''}" oninput="vistaProd()"></div>
+    <div class="row"><div class="grow"><label for="p-precio">Precio de venta normal ($)</label><input id="p-precio" inputmode="decimal" value="${p.precio??''}" oninput="vistaProd()"></div>
     <div class="grow"><label for="p-bodega">Piezas en bodega</label><input id="p-bodega" inputmode="numeric" value="${p.bodega||0}"></div></div>
     <div class="note info" id="p-vista" style="margin-top:14px"></div>
     <div class="acts"><button type="button" class="btn" onclick="cerrar()">Cancelar</button><button type="button" class="btn pri" onclick="guardarProducto('${esc(p.id||'')}')">Guardar</button></div>
@@ -361,7 +366,7 @@ function lineasConteo(){
     const p=prod(l.pid), antes=l.stock, contado=q==null?(antes||0):q;
     const vendidas=antes==null?0:Math.max(0,antes-contado);
     out.push({n:l.n,pid:l.pid,nombre:p.nombre,antes,contado,vendidas,surtido:m,despues:contado+m,
-      precio:p.precio>0?p.precio:null,costo:costoU(p),sobra:antes!=null&&contado>antes?contado-antes:0,excede:l.cap>0&&contado+m>l.cap});
+      precio:pv(l),costo:costoU(p),sobra:antes!=null&&contado>antes?contado-antes:0,excede:l.cap>0&&contado+m>l.cap});
   });
   return out;
 }
@@ -464,13 +469,18 @@ function vGanancia(){
   if(T.hayTerm){ const d=T.term-T.ventaConTerm; h+=`<div class="note ${Math.abs(d)<1?'info':'warn'}">Terminal: ${$$(T.term)} contra ${$$(T.ventaConTerm)} por conteo. ${Math.abs(d)<1?'Coincide.':'Diferencia de '+$$(d)+'.'}</div>`; }
   if(!vs.length) h+=`<div class="note info">Aún no hay ventas registradas. Salen de la pestaña Conteo, a partir del segundo conteo.</div>`;
   h+=`<h2>Por producto</h2><div class="card">`;
-  const usados=new Set(S.carriles.map(l=>l.pid)); const orden={pierde:0,ajustar:1,falta:2,bien:3};
-  S.productos.map(p=>({p,r:calc(p)})).sort((a,b)=>orden[a.r.estado]-orden[b.r.estado]||a.p.nombre.localeCompare(b.p.nombre,'es')).forEach(({p,r})=>{
+  const orden={pierde:0,ajustar:1,falta:2,bien:3}, filas=[];
+  S.productos.forEach(p=>{
+    const porPrecio=new Map(); S.carriles.filter(l=>l.pid===p.id).forEach(l=>{ const k=pv(l); if(!porPrecio.has(k)) porPrecio.set(k,[]); porPrecio.get(k).push(l.n); });
+    if(!porPrecio.size) filas.push({p,r:calc(p),et:' <span class="muted">(sin carril)</span>'});
+    else porPrecio.forEach((ns,k)=>filas.push({p,r:calc(p,k),et:porPrecio.size>1?` <span class="muted">· carril ${ns.join(', ')}</span>`:''}));
+  });
+  filas.sort((a,b)=>orden[a.r.estado]-orden[b.r.estado]||a.p.nombre.localeCompare(b.p.nombre,'es')).forEach(({p,r,et})=>{
     const chip={pierde:'<span class="chip bad">Pierdes</span>',ajustar:'<span class="chip warn">Subir precio</span>',bien:'<span class="chip ok">Bien</span>',falta:'<span class="chip info">Falta dato</span>'}[r.estado];
     let pie='';
     if(r.estado==='falta') pie='Falta '+[r.costo==null?'costo':'',r.precio==null?'precio de venta':''].filter(Boolean).join(' y ')+'.'+(r.sugerido!=null?' Precio mínimo para la meta: '+$$(r.sugerido)+'.':'');
     else if(r.estado!=='bien'&&r.sugerido!=null) pie=`Para ganar ${S.cfg.margenMeta}% súbelo a ${$$(r.sugerido)} (hoy ${$$(r.precio)}).`;
-    h+=`<button class="item" style="display:block" onclick="dlgProducto('${esc(p.id)}')"><div class="row"><b class="grow">${esc(p.nombre)}${usados.has(p.id)?'':' <span class="muted">(sin carril)</span>'}</b>${chip}</div>
+    h+=`<button class="item" style="display:block" onclick="dlgProducto('${esc(p.id)}')"><div class="row"><b class="grow">${esc(p.nombre)}${et}</b>${chip}</div>
       <div class="pg"><div><b class="num">${$$(r.precio)}</b>precio</div><div><b class="num">${$$(r.costo)}</b>costo</div><div><b class="num">${$$(r.com)}</b>comisión</div><div><b class="num">${$$(r.gan)}</b>gana · ${pct(r.margen)}</div></div>
       ${pie?`<div class="muted" style="margin-top:6px">${esc(pie)}</div>`:''}</button>`;
   });
