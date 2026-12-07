@@ -14,6 +14,10 @@
       "use": "@vercel/static"
     },
     {
+      "src": "maquina/index.html",
+      "use": "@vercel/static"
+    },
+    {
       "src": "api/*.js",
       "use": "@vercel/node"
     }
@@ -30,6 +34,16 @@
     {
       "src": "/api/ticket",
       "dest": "/api/ticket.js"
+    },
+    {
+      "src": "/maquina/?",
+      "dest": "/maquina/index.html",
+      "headers": {
+        "Cache-Control": "public, max-age=0, must-revalidate",
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "DENY",
+        "X-Robots-Tag": "noindex"
+      }
     },
     {
       "src": "/manifest.json",

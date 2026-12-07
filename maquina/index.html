@@ -1,0 +1,522 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0b63ce">
+<title>Máquina — Inventario y ganancia</title>
+<style>
+:root{
+  --bg:#f5f5f7;--surface:#fff;--surface2:#f0f0f3;--border:rgba(0,0,0,.12);
+  --text:#1d1d1f;--text2:#515154;--text3:#67676c;
+  --accent:#0b63ce;--on-accent:#fff;
+  --ok:#1d7a35;--ok-bg:#eaf6ec;--warn:#9a4700;--warn-bg:#fff4dc;--bad:#c0281e;--bad-bg:#ffeceb;--info-bg:#eaf3fd;
+  --r:14px;color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#000;--surface:#1c1c1e;--surface2:#2c2c2e;--border:rgba(255,255,255,.16);
+  --text:#f5f5f7;--text2:#c7c7cc;--text3:#a1a1a6;
+  --accent:#4da3ff;--on-accent:#00172e;
+  --ok:#5fd27a;--ok-bg:rgba(95,210,122,.15);--warn:#ffb648;--warn-bg:rgba(255,182,72,.15);--bad:#ff7b72;--bad-bg:rgba(255,123,114,.16);--info-bg:rgba(77,163,255,.15);
+  color-scheme:dark;
+}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.4 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,system-ui,sans-serif;
+  padding:0 0 calc(76px + env(safe-area-inset-bottom))}
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:14px 16px 10px;border-bottom:1px solid var(--border)}
+header h1{margin:0;font-size:20px}
+header p{margin:2px 0 0;color:var(--text3);font-size:13px}
+main{max-width:760px;margin:0 auto;padding:14px 16px}
+h2{font-size:16px;margin:20px 0 8px}
+h2:first-child{margin-top:0}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:14px;margin-bottom:12px}
+.muted{color:var(--text3);font-size:13px}
+.row{display:flex;gap:10px;align-items:center}
+.row.wrap{flex-wrap:wrap}
+.grow{flex:1;min-width:0}
+.right{text-align:right}
+.num{font-variant-numeric:tabular-nums}
+.big{font-size:22px;font-weight:700}
+button{font:inherit;color:inherit;cursor:pointer}
+.btn{border:1px solid var(--border);background:var(--surface);border-radius:12px;padding:11px 14px;min-height:44px;font-weight:600}
+.btn.pri{background:var(--accent);color:var(--on-accent);border-color:transparent}
+.btn.danger{color:var(--bad)}
+.btn.full{width:100%}
+.btn.sm{min-height:36px;padding:6px 10px;font-size:14px}
+input,select{font:inherit;color:var(--text);background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:10px;min-height:44px;width:100%}
+label{display:block;font-size:13px;color:var(--text2);margin:10px 0 4px}
+.chip{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px;white-space:nowrap}
+.chip.ok{background:var(--ok-bg);color:var(--ok)}
+.chip.warn{background:var(--warn-bg);color:var(--warn)}
+.chip.bad{background:var(--bad-bg);color:var(--bad)}
+.chip.info{background:var(--info-bg);color:var(--accent)}
+.note{border-radius:12px;padding:10px 12px;font-size:14px;margin-bottom:12px}
+.note.warn{background:var(--warn-bg);color:var(--warn)}
+.note.info{background:var(--info-bg);color:var(--text)}
+/* navegación */
+nav{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--surface);border-top:1px solid var(--border);
+  display:flex;padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;border:0;background:none;padding:8px 2px 9px;font-size:11px;font-weight:600;color:var(--text3);min-height:58px}
+nav button span{display:block;font-size:20px;line-height:1.2}
+nav button[aria-current=page]{color:var(--accent)}
+/* mapa de la máquina */
+.tray{margin-bottom:14px}
+.tray h3{font-size:13px;margin:0 0 6px;color:var(--text2);font-weight:600}
+.lanes{display:grid;grid-template-columns:repeat(8,1fr);gap:4px}
+.lane{grid-column:span 1;border:1px solid var(--border);background:var(--surface);border-radius:8px;padding:5px 3px 4px;text-align:center;min-height:86px;
+  display:flex;flex-direction:column;justify-content:space-between;overflow:hidden}
+.lane.doble{grid-column:span 2}
+.lane .n{font-size:11px;font-weight:700;color:var(--text3)}
+.lane .nm{font-size:10.5px;line-height:1.15;word-break:break-word;flex:1;display:flex;align-items:center;justify-content:center;padding:2px 0}
+.lane .st{font-size:12px;font-weight:700}
+.lane.vacio{border-style:dashed;background:transparent}
+.lane.vacio .nm{color:var(--text3)}
+.lane.s-ok{border-bottom:4px solid var(--ok)}
+.lane.s-warn{border-bottom:4px solid var(--warn)}
+.lane.s-bad{border-bottom:4px solid var(--bad)}
+.kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:12px}
+@media(min-width:560px){.kpis{grid-template-columns:repeat(4,1fr)}}
+.kpi{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:10px 12px}
+.kpi b{display:block;font-size:19px}
+.kpi span{font-size:12px;color:var(--text3)}
+/* conteo */
+.cl{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;padding:10px 0;border-top:1px solid var(--border)}
+.cl:first-of-type{border-top:0}
+.cl .t{min-width:0}
+.cl .t b{display:block;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cl .f{text-align:center}
+.cl .f small{display:block;font-size:11px;color:var(--text3)}
+.cl input{width:64px;text-align:center;padding:8px 4px}
+/* listas */
+.item{display:flex;gap:10px;align-items:center;padding:11px 0;border-top:1px solid var(--border);width:100%;background:none;border-left:0;border-right:0;border-bottom:0;text-align:left}
+.item:first-child{border-top:0}
+.pg{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:6px;font-size:12px;color:var(--text3)}
+.pg b{display:block;font-size:14px;color:var(--text)}
+/* hoja */
+dialog{border:0;padding:0;background:var(--surface);color:var(--text);border-radius:18px;width:min(520px,calc(100vw - 20px));max-height:90vh}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+dialog form{padding:18px}
+dialog h2{margin:0 0 4px;font-size:18px}
+.acts{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
+.acts .btn{flex:1}
+#toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--text);color:var(--bg);
+  padding:10px 16px;border-radius:99px;font-size:14px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s;z-index:20;max-width:90vw;text-align:center}
+#toast.on{opacity:1}
+</style>
+</head>
+<body>
+<header><h1 id="titulo">Máquina</h1><p id="sub"></p></header>
+<main id="main"></main>
+<nav id="nav" aria-label="Secciones"></nav>
+<dialog id="dlg"></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+'use strict';
+/* ════════════════════════════════════════════════════════════════
+   Máquina expendedora — inventario por carril, compras y ganancia.
+   Independiente del sistema de El Huerto: guarda en este aparato
+   (localStorage, llave propia) y se respalda con un archivo.
+   ════════════════════════════════════════════════════════════════ */
+const KEY='maquina.v1', KEY_BORR='maquina.v1.conteo';
+
+/* Lo que se alcanzó a leer en la foto del 7 dic 2026. "confirmar" = no se
+   distinguía bien la marca; el dueño lo corrige desde la app. */
+function semilla(){
+  const P=[
+    ['cheetos','Cheetos Poffs',0],['ruffles','Ruffles Queso',0],
+    ['susa-ench','Susalitas Enchiladas (Susalia horneadas)',0],['susa-flama','Susalitas Flama (Susalia horneadas)',0],
+    ['rancheritos','Rancheritos Original',0],['skwinkles','Skwinkles Rellenos',0],
+    ['barra-negra','Barra envoltura negra/azul',1],['hersheys','Hershey\'s',1],['snickers','Snickers',0],
+    ['barra-verde','Barra verde (¿Nature Valley?)',1],['barra-naranja','Barra de proteína naranja (¿Green?)',1],
+    ['topo','Topo Chico botella',0],
+    ['lata-roja','Lata roja',1],['lata-amarilla','Lata amarilla',1],['lata-verde','Lata verde',1],
+    ['lata-rosa','Lata rosa',1],['lata-verde-claro','Lata verde claro',1],['lata-azul','Lata azul',1],['lata-morada','Lata morada',1]
+  ].map(([id,nombre,c])=>({id,nombre,costoPaq:null,pzasPaq:null,precio:null,bodega:0,confirmar:!!c}));
+  const L=[
+    [1,11,'cheetos',1],[1,13,'ruffles',1],[1,15,'susa-ench',1],[1,17,'susa-flama',1],
+    [2,21,'rancheritos',1],[2,22,'skwinkles'],[2,23,'barra-negra'],[2,24,'skwinkles'],[2,25,'hersheys'],[2,26,'snickers'],[2,27,null],
+    [3,30,'barra-verde'],[3,31,'barra-naranja'],[3,32,'barra-verde'],[3,33,'barra-negra'],[3,34,'barra-verde'],[3,35,'barra-naranja'],[3,36,'barra-verde'],[3,37,'barra-naranja'],
+    [4,40,'topo'],[4,41,'topo'],[4,42,null],[4,43,null],[4,44,null],[4,45,null],[4,46,null],[4,47,null],
+    [5,50,'lata-roja'],[5,51,'lata-amarilla'],[5,52,'lata-roja'],[5,53,'lata-verde'],[5,54,'lata-rosa'],[5,55,'lata-verde-claro'],[5,56,'lata-rosa'],[5,57,'lata-amarilla'],
+    [6,60,'lata-azul'],[6,61,'lata-morada'],[6,62,null],[6,63,null],[6,64,null],[6,65,null],[6,66,null],[6,67,null]
+  ].map(([charola,n,pid,doble])=>({n,charola,doble:!!doble,pid:pid||null,cap:null,stock:null}));
+  return {v:1,cfg:{comPct:4,comIva:false,pctTarjeta:100,margenMeta:30,dias:14},productos:P,carriles:L,visitas:[],compras:[]};
+}
+
+let S, tab='maquina', borr={};
+function cargar(){
+  try{ S=JSON.parse(localStorage.getItem(KEY)); }catch(e){ S=null; }
+  if(!S||!S.carriles) S=semilla();
+  try{ borr=JSON.parse(localStorage.getItem(KEY_BORR))||{}; }catch(e){ borr={}; }
+}
+function guardar(){
+  try{ localStorage.setItem(KEY,JSON.stringify(S)); }
+  catch(e){ aviso('No se pudo guardar en este aparato. Descarga un respaldo en Ajustes.'); }
+}
+function guardarBorr(){ try{ localStorage.setItem(KEY_BORR,JSON.stringify(borr)); }catch(e){} }
+
+/* ── utilidades ── */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=v=>{ if(v===''||v==null) return null; const n=Number(String(v).replace(',','.')); return isFinite(n)?n:null; };
+const ent=v=>{ const n=num(v); return n==null?null:Math.max(0,Math.round(n)); };
+const $$=n=>n==null?'—':(n<0?'-$':'$')+Math.abs(n).toLocaleString('es-MX',{minimumFractionDigits:2,maximumFractionDigits:2});
+const pct=n=>n==null?'—':(Math.round(n*10)/10)+'%';
+const hoy=()=>{ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
+const fechaLarga=f=>{ const [y,m,d]=f.split('-').map(Number); return new Date(y,m-1,d).toLocaleDateString('es-MX',{day:'numeric',month:'short',year:'numeric'}); };
+const dias=(a,b)=>Math.round((Date.parse(b)-Date.parse(a))/864e5);
+const prod=id=>S.productos.find(p=>p.id===id)||null;
+const nuevoId=()=>'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+let tT; function aviso(m){ const t=$('#toast'); t.textContent=m; t.classList.add('on'); clearTimeout(tT); tT=setTimeout(()=>t.classList.remove('on'),2800); }
+
+/* ── números del negocio ── */
+// Comisión efectiva por cada peso vendido: % de la terminal, con IVA si no viene
+// incluido, y solo sobre la parte que se cobra con tarjeta.
+function tasaCom(){ const c=S.cfg; return (c.comPct/100)*(c.comIva?1.16:1)*(c.pctTarjeta/100); }
+function costoU(p){ return (p&&p.costoPaq>0&&p.pzasPaq>0)?p.costoPaq/p.pzasPaq:null; }
+function calc(p){
+  const costo=costoU(p), precio=p.precio>0?p.precio:null, t=tasaCom(), meta=S.cfg.margenMeta/100;
+  const r={costo,precio,com:null,gan:null,margen:null,sugerido:null,estado:'falta'};
+  if(costo!=null && 1-t-meta>0) r.sugerido=Math.ceil(costo/(1-t-meta)-1e-9);
+  if(precio==null||costo==null) return r;
+  r.com=precio*t; r.gan=precio-costo-r.com; r.margen=r.gan/precio*100;
+  r.estado=r.gan<=0?'pierde':(r.margen<S.cfg.margenMeta?'ajustar':'bien');
+  return r;
+}
+function enMaquina(pid){ let s=0,cap=0,sinCap=false,lanes=0;
+  S.carriles.forEach(l=>{ if(l.pid!==pid) return; lanes++; s+=l.stock||0; if(l.cap>0) cap+=l.cap; else sinCap=true; });
+  return {stock:s,cap,sinCap,lanes};
+}
+// Piezas vendidas por día, con las visitas de los últimos 30 días.
+function velocidad(pid){
+  const vs=S.visitas.slice().sort((a,b)=>a.fecha<b.fecha?-1:1);
+  if(vs.length<2) return null;
+  const fin=vs[vs.length-1].fecha, desde=vs.filter(v=>dias(v.fecha,fin)<=30);
+  if(desde.length<2) return null;
+  const d=Math.max(1,dias(desde[0].fecha,fin));
+  let u=0; desde.slice(1).forEach(v=>v.lineas.forEach(x=>{ if(x.pid===pid) u+=x.vendidas; }));
+  return u/d;
+}
+function porComprar(p){
+  const m=enMaquina(p.id); if(!m.lanes) return null;
+  const vel=velocidad(p.id);
+  const objetivo=Math.max(m.cap, vel!=null?Math.ceil(vel*S.cfg.dias):0);
+  const faltan=Math.max(0,objetivo-m.stock-(p.bodega||0));
+  const paq=p.pzasPaq>0?Math.ceil(faltan/p.pzasPaq):null;
+  return {m,vel,objetivo,faltan,paq,costo:paq!=null&&p.costoPaq>0?paq*p.costoPaq:null,
+          diasQuedan:vel>0?Math.floor((m.stock+(p.bodega||0))/vel):null};
+}
+
+/* ── navegación ── */
+const TABS=[['maquina','🗄️','Máquina'],['conteo','📝','Conteo'],['comprar','🛒','Comprar'],['ganancia','💵','Ganancia'],['ajustes','⚙️','Ajustes']];
+function ir(t){ tab=t; pintar(); window.scrollTo(0,0); }
+function pintar(){
+  $('#nav').innerHTML=TABS.map(([id,ic,nm])=>`<button ${id===tab?'aria-current="page"':''} onclick="ir('${id}')"><span aria-hidden="true">${ic}</span>${nm}</button>`).join('');
+  ({maquina:vMaquina,conteo:vConteo,comprar:vComprar,ganancia:vGanancia,ajustes:vAjustes})[tab]();
+}
+function cab(t,s){ $('#titulo').textContent=t; $('#sub').textContent=s||''; }
+
+/* ── 1. Máquina ── */
+function pendientes(){
+  const usados=new Set(S.carriles.map(l=>l.pid).filter(Boolean)); const ps=S.productos.filter(p=>usados.has(p.id));
+  return {confirmar:ps.filter(p=>p.confirmar).length, sinCosto:ps.filter(p=>costoU(p)==null).length,
+          sinPrecio:ps.filter(p=>!(p.precio>0)).length, sinCap:S.carriles.filter(l=>l.pid&&!(l.cap>0)).length,
+          sinConteo:S.carriles.filter(l=>l.pid&&l.stock==null).length};
+}
+function vMaquina(){
+  const ult=S.visitas.length?S.visitas.slice().sort((a,b)=>a.fecha<b.fecha?1:-1)[0]:null;
+  cab('Máquina', ult?'Último conteo: '+fechaLarga(ult.fecha):'Aún no hay conteos');
+  const pe=pendientes(), faltas=[];
+  if(pe.confirmar) faltas.push(`<b>${pe.confirmar}</b> producto(s) por confirmar el nombre`);
+  if(pe.sinCap) faltas.push(`<b>${pe.sinCap}</b> carril(es) sin capacidad`);
+  if(pe.sinPrecio) faltas.push(`<b>${pe.sinPrecio}</b> producto(s) sin precio de venta`);
+  if(pe.sinCosto) faltas.push(`<b>${pe.sinCosto}</b> producto(s) sin costo`);
+  if(pe.sinConteo) faltas.push(`<b>${pe.sinConteo}</b> carril(es) sin primer conteo`);
+  let piezas=0,valor=0,vacios=0,bajos=0;
+  S.carriles.forEach(l=>{ if(!l.pid){ return; } const p=prod(l.pid); piezas+=l.stock||0; valor+=(l.stock||0)*(p&&p.precio>0?p.precio:0);
+    if(l.stock===0) vacios++; else if(l.cap>0&&l.stock!=null&&l.stock/l.cap<=.25) bajos++; });
+  let h=`<div class="kpis">
+    <div class="kpi"><b class="num">${piezas}</b><span>piezas en la máquina</span></div>
+    <div class="kpi"><b class="num">${$$(valor)}</b><span>a precio de venta</span></div>
+    <div class="kpi"><b class="num">${vacios}</b><span>carriles agotados</span></div>
+    <div class="kpi"><b class="num">${bajos}</b><span>carriles por acabarse</span></div></div>`;
+  if(faltas.length) h+=`<div class="note warn">Falta capturar: ${faltas.join(' · ')}. Toca un carril para completarlo.</div>`;
+  const ch=[...new Set(S.carriles.map(l=>l.charola))].sort((a,b)=>a-b);
+  ch.forEach(c=>{
+    h+=`<div class="tray"><h3>Charola ${c}</h3><div class="lanes">`;
+    S.carriles.filter(l=>l.charola===c).sort((a,b)=>a.n-b.n).forEach(l=>{
+      const p=prod(l.pid); let cls='lane'+(l.doble?' doble':''), st='';
+      if(!p){ cls+=' vacio'; }
+      else if(l.stock==null){ st='¿?'; }
+      else { st=l.stock+(l.cap>0?'/'+l.cap:''); cls+=l.stock===0?' s-bad':(l.cap>0&&l.stock/l.cap<=.25?' s-warn':' s-ok'); }
+      h+=`<button class="${cls}" onclick="dlgCarril(${l.n})" aria-label="Carril ${l.n}: ${esc(p?p.nombre:'vacío')}${st?', '+st:''}">
+        <span class="n">${l.n}</span><span class="nm">${esc(p?p.nombre:'vacío')}${p&&p.confirmar?' ❓':''}</span><span class="st num">${st||'&nbsp;'}</span></button>`;
+    });
+    h+='</div></div>';
+  });
+  h+=`<p class="muted">Verde: con producto · Naranja: 25% o menos · Rojo: agotado · ¿? sin contar · ❓ nombre por confirmar.</p>
+      <button class="btn full" onclick="dlgCarrilNuevo()">Agregar carril</button>`;
+  $('#main').innerHTML=h;
+}
+function opcionesProd(sel){
+  return `<option value="">— Vacío —</option>`+S.productos.slice().sort((a,b)=>a.nombre.localeCompare(b.nombre,'es'))
+    .map(p=>`<option value="${esc(p.id)}" ${p.id===sel?'selected':''}>${esc(p.nombre)}</option>`).join('')+`<option value="__nuevo">+ Producto nuevo…</option>`;
+}
+function abrir(html){ const d=$('#dlg'); d.innerHTML=`<form method="dialog">${html}</form>`; d.showModal(); }
+function cerrar(){ $('#dlg').close(); }
+function dlgCarril(n){
+  const l=S.carriles.find(x=>x.n===n), p=prod(l.pid);
+  abrir(`<h2>Carril ${l.n}</h2><p class="muted">Charola ${l.charola}</p>
+    <label for="c-pid">Producto</label><select id="c-pid" onchange="if(this.value==='__nuevo'){document.getElementById('c-nvo').hidden=false}else{document.getElementById('c-nvo').hidden=true}">${opcionesProd(l.pid)}</select>
+    <div id="c-nvo" hidden><label for="c-nombre">Nombre del producto nuevo</label><input id="c-nombre" autocomplete="off"></div>
+    <div class="row"><div class="grow"><label for="c-cap">Capacidad (piezas lleno)</label><input id="c-cap" inputmode="numeric" value="${l.cap??''}"></div>
+    <div class="grow"><label for="c-stock">Hay ahorita</label><input id="c-stock" inputmode="numeric" value="${l.stock??''}"></div></div>
+    <label class="row" style="margin-top:14px"><input type="checkbox" id="c-doble" style="width:22px;min-height:22px" ${l.doble?'checked':''}> Carril doble (dos espirales)</label>
+    <p class="muted">Cambiar "Hay ahorita" aquí es una corrección: no cuenta como venta. Las ventas se registran en Conteo.</p>
+    <div class="acts">${p?`<button type="button" class="btn" onclick="cerrar();dlgProducto('${esc(p.id)}')">Editar producto</button>`:''}
+    <button type="button" class="btn pri" onclick="guardarCarril(${l.n})">Guardar</button></div>
+    <div class="acts"><button type="button" class="btn" onclick="cerrar()">Cancelar</button><button type="button" class="btn danger" onclick="quitarCarril(${l.n})">Quitar carril</button></div>`);
+}
+function guardarCarril(n){
+  const l=S.carriles.find(x=>x.n===n); let pid=$('#c-pid').value;
+  if(pid==='__nuevo'){ const nm=$('#c-nombre').value.trim(); if(!nm){ aviso('Escribe el nombre del producto'); return; }
+    const p={id:nuevoId(),nombre:nm,costoPaq:null,pzasPaq:null,precio:null,bodega:0,confirmar:false}; S.productos.push(p); pid=p.id; }
+  if((pid||null)!==l.pid){ delete borr[l.n]; guardarBorr(); }
+  l.pid=pid||null; l.cap=ent($('#c-cap').value)||null; l.stock=l.pid?ent($('#c-stock').value):null; l.doble=$('#c-doble').checked;
+  guardar(); cerrar(); pintar(); aviso('Carril '+n+' guardado');
+}
+function quitarCarril(n){ if(!confirm('¿Quitar el carril '+n+' del mapa?')) return; S.carriles=S.carriles.filter(x=>x.n!==n); delete borr[n]; guardarBorr(); guardar(); cerrar(); pintar(); }
+function dlgCarrilNuevo(){
+  abrir(`<h2>Agregar carril</h2><div class="row"><div class="grow"><label for="n-n">Número de carril</label><input id="n-n" inputmode="numeric"></div>
+    <div class="grow"><label for="n-ch">Charola</label><input id="n-ch" inputmode="numeric"></div></div>
+    <div class="acts"><button type="button" class="btn" onclick="cerrar()">Cancelar</button><button type="button" class="btn pri" onclick="crearCarril()">Agregar</button></div>`);
+}
+function crearCarril(){ const n=ent($('#n-n').value), ch=ent($('#n-ch').value);
+  if(!n||!ch){ aviso('Pon número y charola'); return; } if(S.carriles.some(l=>l.n===n)){ aviso('Ese carril ya existe'); return; }
+  S.carriles.push({n,charola:ch,doble:false,pid:null,cap:null,stock:null}); guardar(); cerrar(); pintar(); dlgCarril(n); }
+
+/* ── producto ── */
+function dlgProducto(id){
+  const p=prod(id)||{id:null,nombre:'',costoPaq:null,pzasPaq:null,precio:null,bodega:0};
+  abrir(`<h2>${p.id?'Editar producto':'Producto nuevo'}</h2>
+    <label for="p-nombre">Nombre</label><input id="p-nombre" value="${esc(p.nombre)}" autocomplete="off">
+    <div class="row"><div class="grow"><label for="p-costo">Costo de la caja o paquete ($)</label><input id="p-costo" inputmode="decimal" value="${p.costoPaq??''}" oninput="vistaProd()"></div>
+    <div class="grow"><label for="p-pzas">Piezas que trae</label><input id="p-pzas" inputmode="numeric" value="${p.pzasPaq??''}" oninput="vistaProd()"></div></div>
+    <div class="row"><div class="grow"><label for="p-precio">Precio de venta en la máquina ($)</label><input id="p-precio" inputmode="decimal" value="${p.precio??''}" oninput="vistaProd()"></div>
+    <div class="grow"><label for="p-bodega">Piezas en bodega</label><input id="p-bodega" inputmode="numeric" value="${p.bodega||0}"></div></div>
+    <div class="note info" id="p-vista" style="margin-top:14px"></div>
+    <div class="acts"><button type="button" class="btn" onclick="cerrar()">Cancelar</button><button type="button" class="btn pri" onclick="guardarProducto('${esc(p.id||'')}')">Guardar</button></div>
+    ${p.id?`<div class="acts"><button type="button" class="btn danger" onclick="borrarProducto('${esc(p.id)}')">Borrar producto</button></div>`:''}`);
+  vistaProd();
+}
+function vistaProd(){
+  const r=calc({costoPaq:num($('#p-costo').value),pzasPaq:num($('#p-pzas').value),precio:num($('#p-precio').value)});
+  let t=r.costo==null?'Pon costo y piezas para ver el costo por pieza.':`Costo por pieza: <b>${$$(r.costo)}</b>.`;
+  if(r.gan!=null) t+=` Comisión: <b>${$$(r.com)}</b>. Ganancia por pieza: <b>${$$(r.gan)}</b> (${pct(r.margen)}).`;
+  if(r.sugerido!=null) t+=` Para ganar ${S.cfg.margenMeta}% el precio mínimo es <b>${$$(r.sugerido)}</b>.`;
+  $('#p-vista').innerHTML=t;
+}
+function guardarProducto(id){
+  const nm=$('#p-nombre').value.trim(); if(!nm){ aviso('Escribe el nombre'); return; }
+  let p=prod(id); if(!p){ p={id:nuevoId()}; S.productos.push(p); }
+  Object.assign(p,{nombre:nm,costoPaq:num($('#p-costo').value),pzasPaq:ent($('#p-pzas').value)||null,precio:num($('#p-precio').value),bodega:ent($('#p-bodega').value)||0,confirmar:false});
+  guardar(); cerrar(); pintar(); aviso('Producto guardado');
+}
+function borrarProducto(id){
+  if(S.carriles.some(l=>l.pid===id)){ aviso('Primero quítalo de sus carriles'); return; }
+  if(!confirm('¿Borrar este producto?')) return; S.productos=S.productos.filter(p=>p.id!==id); guardar(); cerrar(); pintar();
+}
+
+/* ── 2. Conteo ── */
+function vConteo(){
+  cab('Conteo','Cuenta lo que queda y anota lo que metes');
+  const ls=S.carriles.filter(l=>l.pid).sort((a,b)=>a.n-b.n);
+  let h=`<div class="note info">Por cada carril: <b>Quedan</b> = piezas que encontraste al llegar. <b>Metí</b> = piezas que surtiste hoy.
+    Lo vendido se calcula solo. Los carriles que dejes en blanco no cambian.</div>
+    <div class="card"><label for="v-fecha" style="margin-top:0">Fecha de la visita</label><input type="date" id="v-fecha" value="${esc(borr._fecha||hoy())}" max="${hoy()}" onchange="borr._fecha=this.value;guardarBorr()"></div>`;
+  [...new Set(ls.map(l=>l.charola))].forEach(c=>{
+    h+=`<div class="card"><h2>Charola ${c}</h2>`;
+    ls.filter(l=>l.charola===c).forEach(l=>{ const p=prod(l.pid), b=borr[l.n]||{};
+      h+=`<div class="cl"><div class="t"><b>${l.n} · ${esc(p.nombre)}</b><span class="muted">${l.stock==null?'Primer conteo':'Había '+l.stock}${l.cap>0?' · caben '+l.cap:''}</span></div>
+        <div class="f"><small>Quedan</small><input inputmode="numeric" aria-label="Quedan en carril ${l.n}" value="${b.q??''}" oninput="bo(${l.n},'q',this.value)"></div>
+        <div class="f"><small>Metí</small><input inputmode="numeric" aria-label="Metí en carril ${l.n}" value="${b.m??''}" oninput="bo(${l.n},'m',this.value)"></div></div>`; });
+    h+='</div>';
+  });
+  h+=`<div class="card"><label for="v-term" style="margin-top:0">Total cobrado según la terminal desde el conteo anterior ($) — opcional</label>
+      <input id="v-term" inputmode="decimal" value="${esc(borr._term??'')}" oninput="borr._term=this.value;guardarBorr();resumenConteo()">
+      <p class="muted">Sirve para comparar contra lo que la máquina debió vender.</p></div>
+    <div class="card" id="v-res"></div>
+    <button class="btn pri full" onclick="guardarVisita()">Guardar conteo</button>
+    <div class="acts"><button class="btn" onclick="limpiarConteo()">Borrar lo capturado</button></div>`;
+  $('#main').innerHTML=h; resumenConteo();
+}
+function bo(n,k,v){ borr[n]=borr[n]||{}; borr[n][k]=v; guardarBorr(); resumenConteo(); }
+function lineasConteo(){
+  const out=[];
+  S.carriles.filter(l=>l.pid).sort((a,b)=>a.n-b.n).forEach(l=>{
+    const b=borr[l.n]||{}, q=ent(b.q), m=ent(b.m)||0; if(q==null&&!m) return;
+    const p=prod(l.pid), antes=l.stock, contado=q==null?(antes||0):q;
+    const vendidas=antes==null?0:Math.max(0,antes-contado);
+    out.push({n:l.n,pid:l.pid,nombre:p.nombre,antes,contado,vendidas,surtido:m,despues:contado+m,
+      precio:p.precio>0?p.precio:null,costo:costoU(p),sobra:antes!=null&&contado>antes?contado-antes:0,excede:l.cap>0&&contado+m>l.cap});
+  });
+  return out;
+}
+function totales(ls){ const t={u:0,venta:0,costo:0,sinPrecio:0,sinCosto:0};
+  ls.forEach(x=>{ t.u+=x.vendidas; if(x.vendidas){ if(x.precio!=null) t.venta+=x.vendidas*x.precio; else t.sinPrecio+=x.vendidas; if(x.costo!=null) t.costo+=x.vendidas*x.costo; else t.sinCosto+=x.vendidas; } });
+  t.com=t.venta*tasaCom(); t.gan=t.venta-t.costo-t.com; return t; }
+function resumenConteo(){
+  const el=$('#v-res'); if(!el) return; const ls=lineasConteo();
+  if(!ls.length){ el.innerHTML='<span class="muted">Captura al menos un carril para ver el resumen.</span>'; return; }
+  const t=totales(ls), term=num(borr._term); let h=`<h2>Resumen de esta visita</h2>
+    <div class="pg"><div><b class="num">${t.u}</b>vendidas</div><div><b class="num">${$$(t.venta)}</b>venta</div><div><b class="num">${$$(t.com)}</b>comisión</div><div><b class="num">${$$(t.gan)}</b>ganancia</div></div>`;
+  const av=[];
+  if(t.sinPrecio) av.push(`${t.sinPrecio} pieza(s) vendidas sin precio capturado: no entran en la venta.`);
+  if(t.sinCosto) av.push(`${t.sinCosto} pieza(s) vendidas sin costo capturado: la ganancia sale inflada.`);
+  ls.filter(x=>x.sobra).forEach(x=>av.push(`Carril ${x.n}: contaste ${x.sobra} más de las que había. Se toma como corrección, sin venta.`));
+  ls.filter(x=>x.excede).forEach(x=>av.push(`Carril ${x.n}: quedaría con ${x.despues}, más de su capacidad.`));
+  if(term!=null&&t.venta>0){ const d=term-t.venta; av.push(Math.abs(d)<0.5?'La terminal coincide con lo vendido.':`La terminal marca ${$$(Math.abs(d))} ${d<0?'menos':'más'} que lo vendido por conteo.`); }
+  if(av.length) h+=`<div class="note warn" style="margin:12px 0 0">${av.map(esc).join('<br>')}</div>`;
+  el.innerHTML=h;
+}
+function guardarVisita(){
+  const ls=lineasConteo(); if(!ls.length){ aviso('No has capturado ningún carril'); return; }
+  const fecha=borr._fecha||hoy();
+  const falt={}; ls.forEach(x=>{ if(x.surtido) falt[x.pid]=(falt[x.pid]||0)+x.surtido; });
+  ls.forEach(x=>{ const l=S.carriles.find(c=>c.n===x.n); l.stock=x.despues; });
+  // Lo surtido sale de bodega; si no alcanza, la bodega queda en 0 (no se inventan negativos).
+  Object.keys(falt).forEach(pid=>{ const p=prod(pid); p.bodega=Math.max(0,(p.bodega||0)-falt[pid]); });
+  S.visitas.push({id:Date.now(),fecha,lineas:ls.map(({n,pid,nombre,antes,contado,vendidas,surtido,precio,costo})=>({n,pid,nombre,antes,contado,vendidas,surtido,precio,costo})),
+    tasa:tasaCom(),terminal:num(borr._term)});
+  borr={}; guardarBorr(); guardar(); aviso('Conteo guardado'); ir('maquina');
+}
+function limpiarConteo(){ if(!confirm('¿Borrar lo que llevas capturado en este conteo?')) return; borr={}; guardarBorr(); pintar(); }
+
+/* ── 3. Comprar ── */
+function listaCompra(){
+  return S.productos.map(p=>({p,c:porComprar(p)})).filter(x=>x.c).sort((a,b)=>(b.c.faltan>0)-(a.c.faltan>0)||a.p.nombre.localeCompare(b.p.nombre,'es'));
+}
+function vComprar(){
+  cab('Comprar',`Para llenar la máquina y cubrir ${S.cfg.dias} días`);
+  const L=listaCompra(), hay=L.filter(x=>x.c.faltan>0); let total=0, sinDato=0;
+  hay.forEach(x=>{ if(x.c.costo!=null) total+=x.c.costo; else sinDato++; });
+  let h=`<div class="kpis"><div class="kpi"><b class="num">${hay.length}</b><span>productos por comprar</span></div>
+    <div class="kpi"><b class="num">${$$(total)}</b><span>compra estimada${sinDato?' (faltan '+sinDato+' sin costo)':''}</span></div></div>`;
+  if(S.carriles.some(l=>l.pid&&!(l.cap>0))) h+=`<div class="note warn">Hay carriles sin capacidad: la lista sale corta hasta que la captures en Máquina.</div>`;
+  if(S.visitas.length<2) h+=`<div class="note info">Con dos conteos o más, la lista también toma en cuenta qué tan rápido se vende cada producto.</div>`;
+  h+='<div class="card">';
+  if(!L.length) h+='<span class="muted">No hay productos asignados a carriles.</span>';
+  L.forEach(({p,c})=>{
+    const chip=c.faltan>0?`<span class="chip ${c.m.stock===0&&!p.bodega?'bad':'warn'}">Comprar ${c.paq!=null?c.paq+' paq.':c.faltan+' pzas'}</span>`:'<span class="chip ok">Alcanza</span>';
+    h+=`<div class="item" style="display:block"><div class="row"><b class="grow">${esc(p.nombre)}</b>${chip}</div>
+      <div class="pg"><div><b class="num">${c.m.stock}${c.m.cap?'/'+c.m.cap:''}</b>en máquina</div><div><b class="num">${p.bodega||0}</b>en bodega</div>
+      <div><b class="num">${c.vel!=null?(Math.round(c.vel*10)/10):'—'}</b>ventas/día</div><div><b class="num">${c.diasQuedan!=null?c.diasQuedan:'—'}</b>días que dura</div></div>
+      <div class="row" style="margin-top:8px"><span class="muted grow">${c.faltan>0?'Faltan '+c.faltan+' pzas'+(c.costo!=null?' · '+$$(c.costo):(p.pzasPaq>0?'':' · sin piezas por paquete')):'Sin faltante'}</span>
+      <button class="btn sm" onclick="dlgCompra('${esc(p.id)}',${c.paq||1})">Registrar compra</button></div></div>`;
+  });
+  h+=`</div><button class="btn full" onclick="copiarLista()">Copiar lista de compras</button>`;
+  if(S.compras.length){ h+='<h2>Últimas compras</h2><div class="card">';
+    S.compras.slice().sort((a,b)=>b.id-a.id).slice(0,10).forEach(c=>{ h+=`<div class="item"><div class="grow"><b>${esc(c.nombre)}</b><div class="muted">${fechaLarga(c.fecha)} · ${c.paquetes} paq. · ${c.pzas} pzas</div></div><b class="num">${$$(c.total)}</b></div>`; });
+    h+='</div>'; }
+  $('#main').innerHTML=h;
+}
+function dlgCompra(pid,paq){
+  const p=prod(pid);
+  abrir(`<h2>Registrar compra</h2><p class="muted">${esc(p.nombre)}</p>
+    <div class="row"><div class="grow"><label for="k-paq">Cajas o paquetes</label><input id="k-paq" inputmode="numeric" value="${paq}"></div>
+    <div class="grow"><label for="k-pzas">Piezas por paquete</label><input id="k-pzas" inputmode="numeric" value="${p.pzasPaq??''}"></div></div>
+    <label for="k-total">Total pagado por este producto ($)</label><input id="k-total" inputmode="decimal" value="${p.costoPaq>0?(p.costoPaq*paq).toFixed(2):''}">
+    <label for="k-fecha">Fecha</label><input type="date" id="k-fecha" value="${hoy()}" max="${hoy()}">
+    <p class="muted">Las piezas entran a bodega y el costo del producto se actualiza con lo que pagaste.</p>
+    <div class="acts"><button type="button" class="btn" onclick="cerrar()">Cancelar</button><button type="button" class="btn pri" onclick="guardarCompra('${esc(pid)}')">Guardar compra</button></div>`);
+}
+function guardarCompra(pid){
+  const p=prod(pid), paq=ent($('#k-paq').value), pz=ent($('#k-pzas').value), total=num($('#k-total').value);
+  if(!paq||!pz){ aviso('Pon paquetes y piezas por paquete'); return; }
+  if(!(total>0)){ aviso('Pon el total pagado'); return; }
+  p.pzasPaq=pz; p.costoPaq=Math.round(total/paq*100)/100; p.bodega=(p.bodega||0)+paq*pz;
+  S.compras.push({id:Date.now(),fecha:$('#k-fecha').value||hoy(),pid,nombre:p.nombre,paquetes:paq,pzas:paq*pz,total});
+  guardar(); cerrar(); pintar(); aviso('Compra guardada: +'+(paq*pz)+' pzas a bodega');
+}
+function copiarLista(){
+  const hay=listaCompra().filter(x=>x.c.faltan>0); if(!hay.length){ aviso('No hay nada por comprar'); return; }
+  const t='Compras máquina — '+fechaLarga(hoy())+'\n'+hay.map(({p,c})=>'• '+p.nombre+': '+(c.paq!=null?c.paq+' paq. ('+c.faltan+' pzas)':c.faltan+' pzas')).join('\n');
+  (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>aviso('Lista copiada'),()=>{ abrir(`<h2>Lista de compras</h2><pre style="white-space:pre-wrap;font:inherit">${esc(t)}</pre><div class="acts"><button type="button" class="btn pri" onclick="cerrar()">Cerrar</button></div>`); });
+}
+
+/* ── 4. Ganancia ── */
+function vGanancia(){
+  const t=tasaCom()*100; cab('Ganancia',`Comisión efectiva ${pct(t)} · meta ${S.cfg.margenMeta}% de margen`);
+  // periodo: visitas de los últimos 30 días
+  const lim=hoy(); const vs=S.visitas.filter(v=>dias(v.fecha,lim)<=30);
+  let T={u:0,venta:0,costo:0,com:0,term:0,hayTerm:false,ventaConTerm:0};
+  vs.forEach(v=>{ const x=totales(v.lineas); const com=x.venta*(v.tasa??tasaCom()); T.u+=x.u; T.venta+=x.venta; T.costo+=x.costo; T.com+=com;
+    if(v.terminal!=null){ T.hayTerm=true; T.term+=v.terminal; T.ventaConTerm+=x.venta; } });
+  const gan=T.venta-T.costo-T.com;
+  let h=`<h2>Últimos 30 días</h2><div class="kpis">
+    <div class="kpi"><b class="num">${$$(T.venta)}</b><span>venta (${T.u} pzas)</span></div>
+    <div class="kpi"><b class="num">${$$(T.costo)}</b><span>costo de lo vendido</span></div>
+    <div class="kpi"><b class="num">${$$(T.com)}</b><span>comisión terminal</span></div>
+    <div class="kpi"><b class="num" style="color:var(--${gan<0?'bad':'ok'})">${$$(gan)}</b><span>ganancia${T.venta>0?' · '+pct(gan/T.venta*100):''}</span></div></div>`;
+  if(T.hayTerm){ const d=T.term-T.ventaConTerm; h+=`<div class="note ${Math.abs(d)<1?'info':'warn'}">Terminal: ${$$(T.term)} contra ${$$(T.ventaConTerm)} por conteo. ${Math.abs(d)<1?'Coincide.':'Diferencia de '+$$(d)+'.'}</div>`; }
+  if(!vs.length) h+=`<div class="note info">Aún no hay ventas registradas. Salen de la pestaña Conteo, a partir del segundo conteo.</div>`;
+  h+=`<h2>Por producto</h2><div class="card">`;
+  const usados=new Set(S.carriles.map(l=>l.pid)); const orden={pierde:0,ajustar:1,falta:2,bien:3};
+  S.productos.map(p=>({p,r:calc(p)})).sort((a,b)=>orden[a.r.estado]-orden[b.r.estado]||a.p.nombre.localeCompare(b.p.nombre,'es')).forEach(({p,r})=>{
+    const chip={pierde:'<span class="chip bad">Pierdes</span>',ajustar:'<span class="chip warn">Subir precio</span>',bien:'<span class="chip ok">Bien</span>',falta:'<span class="chip info">Falta dato</span>'}[r.estado];
+    let pie='';
+    if(r.estado==='falta') pie='Falta '+[r.costo==null?'costo':'',r.precio==null?'precio de venta':''].filter(Boolean).join(' y ')+'.'+(r.sugerido!=null?' Precio mínimo para la meta: '+$$(r.sugerido)+'.':'');
+    else if(r.estado!=='bien'&&r.sugerido!=null) pie=`Para ganar ${S.cfg.margenMeta}% súbelo a ${$$(r.sugerido)} (hoy ${$$(r.precio)}).`;
+    h+=`<button class="item" style="display:block" onclick="dlgProducto('${esc(p.id)}')"><div class="row"><b class="grow">${esc(p.nombre)}${usados.has(p.id)?'':' <span class="muted">(sin carril)</span>'}</b>${chip}</div>
+      <div class="pg"><div><b class="num">${$$(r.precio)}</b>precio</div><div><b class="num">${$$(r.costo)}</b>costo</div><div><b class="num">${$$(r.com)}</b>comisión</div><div><b class="num">${$$(r.gan)}</b>gana · ${pct(r.margen)}</div></div>
+      ${pie?`<div class="muted" style="margin-top:6px">${esc(pie)}</div>`:''}</button>`;
+  });
+  h+=`</div><button class="btn full" onclick="dlgProducto('')">Agregar producto</button>`;
+  $('#main').innerHTML=h;
+}
+
+/* ── 5. Ajustes ── */
+function vAjustes(){
+  cab('Ajustes','Comisión, metas y respaldo'); const c=S.cfg;
+  let h=`<div class="card"><h2>Terminal</h2>
+    <label for="a-com">Comisión de la terminal (%)</label><input id="a-com" inputmode="decimal" value="${c.comPct}" onchange="cfg('comPct',this.value,0,30)">
+    <label class="row" style="margin-top:14px"><input type="checkbox" style="width:22px;min-height:22px" ${c.comIva?'checked':''} onchange="S.cfg.comIva=this.checked;guardar();pintar()"> A esa comisión se le suma IVA (16%)</label>
+    <label for="a-tar">Ventas que se cobran con tarjeta (%)</label><input id="a-tar" inputmode="decimal" value="${c.pctTarjeta}" onchange="cfg('pctTarjeta',this.value,0,100)">
+    <p class="muted">Comisión efectiva por cada peso vendido: <b>${pct(tasaCom()*100)}</b>. El efectivo no paga comisión.</p></div>
+  <div class="card"><h2>Metas</h2>
+    <label for="a-mar">Margen mínimo que quieres ganar (%)</label><input id="a-mar" inputmode="decimal" value="${c.margenMeta}" onchange="cfg('margenMeta',this.value,0,90)">
+    <label for="a-dias">Días que debe cubrir cada compra</label><input id="a-dias" inputmode="numeric" value="${c.dias}" onchange="cfg('dias',this.value,1,90)"></div>
+  <div class="card"><h2>Respaldo</h2><p class="muted">Todo se guarda solo en este aparato. Descarga un respaldo cada semana y antes de cambiar de teléfono.</p>
+    <div class="acts"><button class="btn pri" onclick="respaldar()">Descargar respaldo</button><button class="btn" onclick="document.getElementById('a-file').click()">Cargar respaldo</button></div>
+    <input type="file" id="a-file" accept="application/json,.json" hidden onchange="restaurar(this)">
+    <div class="acts"><button class="btn danger" onclick="reiniciar()">Borrar todo y empezar de cero</button></div></div>`;
+  h+='<h2>Conteos guardados</h2><div class="card">';
+  if(!S.visitas.length) h+='<span class="muted">Ninguno todavía.</span>';
+  S.visitas.slice().sort((a,b)=>b.id-a.id).slice(0,15).forEach(v=>{ const t=totales(v.lineas);
+    h+=`<div class="item"><div class="grow"><b>${fechaLarga(v.fecha)}</b><div class="muted">${v.lineas.length} carriles · ${t.u} vendidas · ${v.lineas.reduce((s,x)=>s+x.surtido,0)} surtidas</div></div><b class="num">${$$(t.venta)}</b></div>`; });
+  h+='</div>';
+  $('#main').innerHTML=h;
+}
+function cfg(k,v,min,max){ const n=num(v); if(n==null||n<min||n>max){ aviso('Valor fuera de rango ('+min+' a '+max+')'); pintar(); return; } S.cfg[k]=n; guardar(); pintar(); }
+function respaldar(){
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}));
+  a.download='maquina_respaldo_'+hoy()+'.json'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+}
+function restaurar(inp){
+  const f=inp.files[0]; if(!f) return; const r=new FileReader();
+  r.onload=()=>{ try{ const d=JSON.parse(r.result); if(!d||!Array.isArray(d.carriles)||!Array.isArray(d.productos)||!d.cfg) throw 0;
+      if(!confirm('Esto reemplaza todo lo que hay en este aparato por el respaldo. ¿Continuar?')) return;
+      d.visitas=d.visitas||[]; d.compras=d.compras||[]; S=d; borr={}; guardarBorr(); guardar(); pintar(); aviso('Respaldo cargado'); }
+    catch(e){ aviso('Ese archivo no es un respaldo de la máquina'); } };
+  r.readAsText(f); inp.value='';
+}
+function reiniciar(){ if(!confirm('Se borran productos, conteos y compras de este aparato. ¿Seguro?')) return; if(!confirm('No se puede deshacer. ¿Borrar todo?')) return;
+  S=semilla(); borr={}; guardarBorr(); guardar(); ir('maquina'); }
+
+cargar(); pintar();
+</script>
+</body>
+</html>
