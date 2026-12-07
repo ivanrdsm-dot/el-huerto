@@ -11950,7 +11950,23 @@ const PROD_PREP={
     {t:'Verduras del panini — quita lo que NO lleve',de:'panini_verduras',libre:true,presel:true},
     {t:'¿Qué aderezo?',de:'panini_aderezo',n:1,pre:'Aderezo'}]},                                                                                   // El Mañanero
   1050:{base:'+ Capuchino chico',pasos:[{t:'¿Cuál pan de la Tía Renee?',de:'panes',n:1,pre:'Pan'}]},                                               // El de Renee
+  // Combo Panini y Americano (dado de alta en la app): no preguntaba cuál
+  // panini, así que la cocina no sabía y el Serrano no se podía cobrar.
+  1793341055761:{base:'+ Americano chico',pasos:[{t:'¿Cuál panini?',de:'paninis',n:1,pre:'Panini'},
+    {t:'Verduras del panini — quita lo que NO lleve',de:'panini_verduras',libre:true,presel:true},
+    {t:'¿Qué aderezo?',de:'panini_aderezo',n:1,pre:'Aderezo'}]},
 };
+// Lo que cuesta de más elegir algo dentro de un combo (Iván, 7-dic):
+// el Serrano subió a 99 pesos suelto y los demás paninis siguen en 89,
+// así que dentro de un combo se cobra la diferencia.
+const RECARGO_COMBO={'Jamón serrano':10};
+function recargoPrep(pid,prep){
+  if(!prep||!prep.length||!PROD_PREP[pid]?.pasos) return 0;
+  let s=0;
+  for(const l of prep){ const m=String(l).split(':'); if(m.length<2) continue;
+    for(const v of m.slice(1).join(':').split(',')) s+=RECARGO_COMBO[v.trim()]||0; }
+  return s;
+}
 // Texto de preparación de un renglón de orden (elegido o fijo)
 function prepTexto(item){
   const pp=PROD_PREP[item.id];
@@ -12006,7 +12022,8 @@ function pintarPasoPrep(){
   }
   (prepPendiente.vistos??=new Set()).add(idx); // para numerar sin contar los saltados
   $('prep-title').textContent=`${p?.nombre||''}`;
-  $('prep-chips').innerHTML=PREP_LISTAS[paso.de].map(t=>`<button class="prep-chip ${sel.has(t)?'on':''}" data-t="${t}" onclick="togglePrepChip(this)">${t}</button>`).join('');
+  $('prep-chips').innerHTML=PREP_LISTAS[paso.de].map(t=>{ const rc=PROD_PREP[pid]?.pasos&&paso.pre?RECARGO_COMBO[t]:0;
+    return `<button class="prep-chip ${sel.has(t)?'on':''}" data-t="${t}" onclick="togglePrepChip(this)">${t}${rc?` <span style="opacity:.75;">+${fmt(rc).replace('.00','')}</span>`:''}</button>`; }).join('');
   actualizarPrepUI();
 }
 window.togglePrepChip=btn=>{
@@ -12068,7 +12085,8 @@ function pushItemOrden(pid,prep){
   const key=prep?prep.join('|'):'';
   const ex=order.find(o=>o.id===pid&&((o.prep||[]).join('|')===key));
   if(ex) ex.qty++;
-  else order.push({id:pid,nombre:p.nombre,precio:p.precio,qty:1,nota:'',...(prep?{prep}:{})});
+  else { const rc=recargoPrep(pid,prep);
+    order.push({id:pid,nombre:p.nombre,precio:p.precio+rc,qty:1,nota:'',...(prep?{prep}:{}),...(rc?{recargo:rc}:{})}); }
   if(!orderStartedAt) orderStartedAt=Date.now();
   // Vino de un chip de sugeridos: se marca para poder medir el upsell
   if(_sugPend===pid){
@@ -22102,6 +22120,7 @@ const COMBO_FIJOS={
   1048:[],           // El OG: smoothie + panini (ambos elegidos)
   1049:[1030],       // El Mañanero: Capuchino Chico (+ panini elegido)
   1050:[1030],       // El de Renee: Capuchino Chico (+ pan elegido)
+  1793341055761:[1024], // Panini y Americano: Americano Chico (+ panini elegido)
 };
 // Traduce la etiqueta elegida ("Smoothie: Pal'Fresa") al producto real
 function comboProductoDeEtiqueta(linea){
